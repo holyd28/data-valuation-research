@@ -1,586 +1,287 @@
-
 # Mathematical Handbook: Regularisation and Generalisation
 
 ## 0. Purpose
 
-This document serves as a mathematical reference for understanding:
+A reference for the mathematical relationships underlying logistic regression, statistical inference, regularisation, generalisation, optimization, evaluation and data valuation. Each section defines its notation, states the relevant assumptions and explains how changing one variable affects another.
 
-- Logistic regression and probabilistic classification.
-- Empirical risk and population risk.
-- Maximum likelihood estimation.
-- Binary cross-entropy.
-- Generalisation and overfitting.
-- Regularized empirical risk minimization.
-- L1 and L2 regularisation.
-- Gradient-based optimization.
-- The bias-variance trade-off.
-- Bayesian interpretation of regularisation.
-- Evaluation metrics and data valuation.
+## Contents
 
-The objective is to understand not only the equations themselves,
-but also the mathematical relationships between their variables,
-the assumptions underlying them, and their implications for
-machine learning research.
+- [1. General mathematical notation](#1-general-mathematical-notation)
+- [2. Logistic regression](#2-logistic-regression)
+- [3. Maximum likelihood estimation](#3-maximum-likelihood-estimation)
+- [4. Binary cross-entropy](#4-binary-cross-entropy)
+- [5. Population risk and empirical risk](#5-population-risk-and-empirical-risk)
+- [6. Generalisation](#6-generalisation)
+- [7. Regularized empirical risk minimization](#7-regularized-empirical-risk-minimization)
+- [8. L2 regularisation](#8-l2-regularisation)
+- [9. L1 and Elastic Net regularisation](#9-l1-and-elastic-net-regularisation)
+- [10. Gradient-based optimization](#10-gradient-based-optimization)
+- [11. Feature standardization](#11-feature-standardization)
+- [12. Bias-variance trade-off](#12-bias-variance-trade-off)
+- [13. Bayesian interpretation of regularisation](#13-bayesian-interpretation-of-regularisation)
+- [14. Evaluation metrics](#14-evaluation-metrics)
+- [15. Relationship to implementation](#15-relationship-to-implementation)
+- [16. Mathematical foundations of data valuation](#16-mathematical-foundations-of-data-valuation)
+- [17. Quick mathematical relationship reference](#17-quick-mathematical-relationship-reference)
+- [18. Core equations at a glance](#18-core-equations-at-a-glance)
+- [19. Research principles](#19-research-principles)
+- [20. References for further study](#20-references-for-further-study)
 
 ---
 
-## 1. General Mathematical Notation
+## 1. General mathematical notation
 
 | Symbol | Definition |
-|---|---|
-| $X$ | Random input feature vector |
-| $Y$ | Random response variable |
-| $\mathbf{x}_i$ | Feature vector of observation $i$ |
-| $y_i$ | True label of observation $i$ |
-| $n$ | Number of training observations |
-| $d$ | Number of input features |
-| $i$ | Observation index |
-| $j$ | Feature index |
-| $D$ | Dataset of observations |
-| $D_{\text{train}}$ | Training dataset |
-| $D_{\text{val}}$ | Validation dataset |
-| $D_{\text{test}}$ | Test dataset |
-| $\theta$ | Complete set of learnable model parameters |
-| $\mathbf{w}$ | Vector of model coefficients |
-| $w_j$ | Coefficient corresponding to feature $j$ |
-| $b$ | Model intercept |
-| $f_\theta$ | Prediction function parameterized by $\theta$ |
-| $\hat{y}_i$ | Predicted class of observation $i$ |
-| $p_i$ | Predicted probability of observation $i$ belonging to class 1 |
-| $z_i$ | Linear score of observation $i$ |
-| $\mathcal{L}$ | Loss function |
-| $\mathcal{J}$ | Optimization objective |
-| $\lambda$ | Regularisation coefficient |
-| $\Omega$ | Regularisation penalty function |
-| $\eta$ | Learning rate |
-| $t$ | Optimization iteration |
-| $\mathbb{E}$ | Expectation operator |
-| $\operatorname{Var}$ | Variance operator |
-| $\nabla$ | Gradient operator |
-| $\|\cdot\|_2$ | Euclidean norm |
-| $\|\cdot\|_1$ | L1 norm |
-| $P_{\text{data}}$ | Underlying data-generating distribution |
+| --- | --- |
+| $`X`$ | Random input feature vector; also used for a design matrix when explicitly indicated |
+| $`Y`$ | Random response variable |
+| $`\mathbf{x}_i`$ | Feature vector of observation i |
+| $`x_{ij}`$ | Value of feature j for observation i |
+| $`y_i`$ | Observed binary label of observation i |
+| $`n`$ | Number of training observations |
+| $`d`$ | Number of input features |
+| $`m`$ | Number of evaluation observations |
+| $`i,j`$ | Observation and feature indices, respectively |
+| $`D`$ | Dataset of observations |
+| $`D_{\text{train}},D_{\text{val}},D_{\text{test}}`$ | Training, validation and test datasets |
+| $`\theta`$ | Complete set of learnable model parameters |
+| $`\mathbf{w}`$ | Vector of model coefficients |
+| $`w_j`$ | Coefficient corresponding to feature j |
+| $`b`$ | Model intercept |
+| $`f_\theta`$ | Prediction function parameterized by theta |
+| $`\hat{y}_i`$ | Predicted class |
+| $`p_i`$ | Predicted probability of class 1 |
+| $`z_i`$ | Linear score (Section 16 uses this symbol for a training observation instead) |
+| $`\mathcal{L}`$ | Prediction loss function |
+| $`\mathcal{J}`$ | Complete optimization objective |
+| $`\lambda`$ | Regularisation coefficient |
+| $`\Omega`$ | Regularisation penalty function |
+| $`\eta`$ | Learning rate |
+| $`t`$ | Optimization iteration |
+| $`\mathbb{E}`$ | Expectation operator |
+| Var(A) | Variance of random quantity A |
+| $`\nabla`$ | Gradient operator |
+| $`\Vert\cdot\Vert_2`$ | Euclidean norm |
+| $`\Vert\cdot\Vert_1`$ | L1 norm |
+| $`P_{\text{data}}`$ | Underlying data-generating distribution |
 
-Unless otherwise stated, logarithms are natural logarithms.
+All logarithms are natural unless otherwise stated. Vector quantities are column vectors. When standardization is used, the model equations operate on the transformed features unless explicitly stated otherwise.
 
-### 1.1 Current Experimental Dimensions
+### 1.1 Current experimental dimensions
 
 For the binary digits classification experiment:
 
-$$
-n_{\text{total}} = 357
-$$
+```math
+\begin{aligned}
+n_{\text{total}} &= 357 \\
+n_{\text{train}} &= 213 \\
+n_{\text{val}} &= 72 \\
+n_{\text{test}} &= 72 \\
+d &= 64
+\end{aligned}
+```
 
-$$
-n_{\text{train}} = 213
-$$
+Each 8-by-8 image is flattened into a 64-dimensional feature vector.
 
-$$
-n_{\text{val}} = 72
-$$
-
-$$
-n_{\text{test}} = 72
-$$
-
-$$
-d = 64
-$$
-
-Each observation is an 8-by-8 image flattened into a
-64-dimensional feature vector.
-
-$$
-\mathbf{x}_i \in \mathbb{R}^{64}
-$$
-
-$$
-X_{\text{train}} \in \mathbb{R}^{213 \times 64}
-$$
-
-$$
+```math
+\mathbf{x}_i \in \mathbb{R}^{64},\qquad
+X_{\text{train}} \in \mathbb{R}^{213\times64},\qquad
 \mathbf{y}_{\text{train}} \in \{0,1\}^{213}
-$$
+```
 
-Class encoding:
-
-- Digit 3: $Y=0$
-- Digit 8: $Y=1$
+Class encoding: digit 3 is class 0; digit 8 is class 1. Keep the test set untouched during model development and valuation.
 
 ---
 
-## 2. Logistic Regression
+## 2. Logistic regression
 
-### 2.1 Linear Score
+### 2.1 Linear score
 
-$$
-z_i = \mathbf{w}^{T}\mathbf{x}_i+b
-$$
+```math
+z_i = \mathbf{w}^{T}\mathbf{x}_i+b = \sum_{j=1}^{d}w_jx_{ij}+b
+```
 
-Equivalently:
+Here $`\mathbf{w},\mathbf{x}_i\in\mathbb{R}^{d}`$, $`b\in\mathbb{R}`$ and $`z_i\in\mathbb{R}`$. The coefficient sign determines the direction of the feature's effect, its magnitude determines the sensitivity of the score, and the intercept shifts the score independently of the features.
 
-$$
-z_i = \sum_{j=1}^{d} w_jx_{ij}+b
-$$
+```math
+\frac{\partial z_i}{\partial x_{ij}} = w_j
+```
 
-#### Variable Definitions
+### 2.2 Sigmoid function
 
-| Symbol | Meaning |
-|---|---|
-| $z_i$ | Linear score for observation $i$ |
-| $\mathbf{w}\in\mathbb{R}^{d}$ | Learnable coefficient vector |
-| $\mathbf{x}_i\in\mathbb{R}^{d}$ | Input feature vector |
-| $x_{ij}$ | Value of feature $j$ in observation $i$ |
-| $b\in\mathbb{R}$ | Learnable intercept |
+```math
+\sigma(z) = \frac{1}{1+e^{-z}}
+```
 
-#### Mathematical Relationships
+```math
+p_i = P_\theta(Y=1\mid X=\mathbf{x}_i) = \sigma(\mathbf{w}^{T}\mathbf{x}_i+b)
+```
 
-- Increasing $x_{ij}$ increases $z_i$ if $w_j>0$.
-- Increasing $x_{ij}$ decreases $z_i$ if $w_j<0$.
-- Larger $|w_j|$ implies greater sensitivity of the linear score
-  to changes in feature $j$, holding other features fixed.
-- The intercept shifts the linear score independently of the
-  input features.
+```math
+P_\theta(Y=0\mid X=\mathbf{x}_i) = 1-p_i
+```
 
-The linear score is unrestricted:
+Properties:
 
-$$
-z_i\in\mathbb{R}
-$$
+```math
+\begin{aligned}
+0 &< \sigma(z) < 1 \\
+\lim_{z\to-\infty}\sigma(z) &= 0 \\
+\lim_{z\to+\infty}\sigma(z) &= 1 \\
+\sigma(0) &= \frac{1}{2} \\
+\frac{d\sigma(z)}{dz} &= \sigma(z)(1-\sigma(z)) = p(1-p) \\
+\max_z\sigma'(z) &= \frac{1}{4}
+\end{aligned}
+```
 
----
+The sigmoid is strictly increasing. Sensitivity to the score is greatest at probability 0.5 and decreases toward either extreme. Valid estimated probabilities are not necessarily calibrated probabilities.
 
-### 2.2 Sigmoid Function
+### 2.3 Probability, odds and log-odds
 
-$$
-\sigma(z)=\frac{1}{1+e^{-z}}
-$$
+For $`0<p<1`$:
 
-The predicted conditional probability is:
+```math
+Odds(p) = \frac{p}{1-p},\qquad Logit(p) = \log\left(\frac{p}{1-p}\right)
+```
 
-$$
-p_i=P_\theta(Y=1\mid X=\mathbf{x}_i)
-$$
+Logistic regression models log-odds as an affine function of features:
 
-$$
-p_i=\sigma(\mathbf{w}^{T}\mathbf{x}_i+b)
-$$
+```math
+\log\left(\frac{p_i}{1-p_i}\right) = \mathbf{w}^{T}\mathbf{x}_i+b = z_i
+```
 
-The complementary probability is:
+Derivation of the sigmoid:
 
-$$
-P_\theta(Y=0\mid X=\mathbf{x}_i)=1-p_i
-$$
+```math
+\begin{aligned}
+\log\left(\frac{p}{1-p}\right) &= z \\
+\frac{p}{1-p} &= e^z \\
+p &= e^z(1-p) \\
+p(1+e^z) &= e^z \\
+p &= \frac{e^z}{1+e^z} = \frac{1}{1+e^{-z}}
+\end{aligned}
+```
 
-#### Mathematical Properties
+```math
+\sigma(Logit(p)) = p,\qquad Logit(\sigma(z)) = z
+```
 
-$$
-0<\sigma(z)<1
-$$
+A one-unit increase in feature j changes log-odds by its coefficient and multiplies the odds by $`e^{w_j}`$, holding all other features fixed.
 
-$$
-\lim_{z\to-\infty}\sigma(z)=0
-$$
+```math
+\frac{\partial p}{\partial x_j} = w_jp(1-p)
+```
 
-$$
-\lim_{z\to+\infty}\sigma(z)=1
-$$
+Unlike the effect on log-odds, the effect on probability depends on the current probability. A positive coefficient increases probability, a negative coefficient decreases it, and zero has no direct effect.
 
-$$
-\sigma(0)=\frac{1}{2}
-$$
+### 2.4 Classification threshold
 
-The derivative of the sigmoid is:
+Let $`q\in(0,1)`$ be the threshold. Using an illustrative convention assigning ties to class 1:
 
-$$
-\frac{d\sigma(z)}{dz}
-=
-\sigma(z)(1-\sigma(z))
-$$
-
-Equivalently:
-
-$$
-\frac{dp}{dz}=p(1-p)
-$$
-
-#### Interpretation
-
-- As $z$ increases, $p$ increases.
-- As $z$ decreases, $p$ decreases.
-- The sigmoid is strictly monotonically increasing.
-- Sensitivity is greatest when $p=0.5$.
-- Sensitivity decreases as $p$ approaches either 0 or 1.
-
-The maximum derivative is:
-
-$$
-\max_z \sigma'(z)=\frac{1}{4}
-$$
-
-The sigmoid maps unrestricted real-valued scores into valid
-probabilities. These estimated probabilities are not necessarily
-well-calibrated.
-
----
-
-### 2.3 Probability, Odds and Log-Odds
-
-The odds of an event are:
-
-$$
-\operatorname{Odds}(p)=\frac{p}{1-p}
-$$
-
-The log-odds, or logit, are:
-
-$$
-\operatorname{logit}(p)
-=
-\log\left(\frac{p}{1-p}\right)
-$$
-
-Logistic regression assumes:
-
-$$
-\log\left(\frac{p_i}{1-p_i}\right)
-=
-\mathbf{w}^{T}\mathbf{x}_i+b
-$$
-
-Therefore:
-
-$$
-\operatorname{logit}(p_i)=z_i
-$$
-
-#### Derivation of the Sigmoid from Log-Odds
-
-$$
-\log\left(\frac{p}{1-p}\right)=z
-$$
-
-$$
-\frac{p}{1-p}=e^z
-$$
-
-$$
-p=e^z(1-p)
-$$
-
-$$
-p(1+e^z)=e^z
-$$
-
-$$
-p=\frac{e^z}{1+e^z}
-$$
-
-$$
-p=\frac{1}{1+e^{-z}}
-$$
-
-Hence, the sigmoid and logit functions are inverses.
-
-$$
-\sigma(\operatorname{logit}(p))=p
-$$
-
-$$
-\operatorname{logit}(\sigma(z))=z
-$$
-
-#### Interpretation of Coefficients
-
-Holding all other features constant:
-
-$$
-\frac{\partial z}{\partial x_j}=w_j
-$$
-
-A one-unit increase in feature $x_j$ increases the log-odds
-by $w_j$ and multiplies the odds by:
-
-$$
-e^{w_j}
-$$
-
-The effect on predicted probability is:
-
-$$
-\frac{\partial p}{\partial x_j}
-=
-w_jp(1-p)
-$$
-
-Unlike the effect on log-odds, the effect on probability
-depends on the current predicted probability.
-
-| Coefficient | Effect |
-|---|---|
-| $w_j>0$ | Increasing feature $j$ increases probability |
-| $w_j=0$ | Feature $j$ has no direct effect |
-| $w_j<0$ | Increasing feature $j$ decreases probability |
-| Large $|w_j|$ | Greater sensitivity of log-odds to feature $j$ |
-
-Coefficient interpretations refer to the feature representation
-actually supplied to the classifier, including standardization.
-
----
-
-### 2.4 Classification Threshold
-
-Let $q\in(0,1)$ denote the classification threshold.
-
-$$
-\hat{y}_i=
+```math
+\hat{y}_i =
 \begin{cases}
 1, & p_i\geq q \\
 0, & p_i<q
 \end{cases}
-$$
+```
 
-This uses an illustrative convention that assigns ties to class 1.
+For threshold 0.5:
 
-The default conceptual threshold is:
-
-$$
-q=0.5
-$$
-
-Since:
-
-$$
-\sigma(0)=0.5
-$$
-
-we obtain:
-
-$$
+```math
 \sigma(\mathbf{w}^{T}\mathbf{x}+b)\geq0.5
-\iff
-\mathbf{w}^{T}\mathbf{x}+b\geq0
-$$
+\iff \mathbf{w}^{T}\mathbf{x}+b\geq0
+```
 
-Therefore, the decision boundary is:
-
-$$
+```math
 \boxed{\mathbf{w}^{T}\mathbf{x}+b=0}
-$$
+```
 
-For an arbitrary threshold:
+For arbitrary q:
 
-$$
-\mathbf{w}^{T}\mathbf{x}+b
-=
-\log\left(\frac{q}{1-q}\right)
-$$
+```math
+\mathbf{w}^{T}\mathbf{x}+b = \log\left(\frac{q}{1-q}\right)
+```
 
-Although the sigmoid is nonlinear, the decision boundary is
-an affine hyperplane in the supplied feature space.
-
-For nonzero $\mathbf{w}$, its dimension is:
-
-$$
-d-1
-$$
-
-In the current experiment:
-
-$$
-64-1=63
-$$
-
-Nonlinear feature transformations can produce nonlinear
-decision boundaries in the original feature space.
+The boundary is an affine hyperplane of dimension d minus 1 for nonzero weights (63 dimensions in this experiment). The sigmoid is nonlinear, but the decision boundary is linear in the supplied features. Nonlinear feature transformations can change the geometry in the original space. Library tie-breaking may differ from the illustrative convention.
 
 ---
 
-## 3. Maximum Likelihood Estimation
+## 3. Maximum likelihood estimation
 
-### 3.1 Bernoulli Distribution
+### 3.1 Bernoulli distribution
 
-Assume that the conditional response follows a Bernoulli
-distribution:
+```math
+Y_i\mid\mathbf{x}_i\sim\mathrm{Bernoulli}(p_i),\qquad y_i\in\{0,1\}
+```
 
-$$
-Y_i\mid\mathbf{x}_i
-\sim\operatorname{Bernoulli}(p_i)
-$$
+```math
+P_\theta(Y_i=y_i\mid\mathbf{x}_i)=p_i^{y_i}(1-p_i)^{1-y_i}
+```
 
-where:
+This gives probability p for label 1 and 1 minus p for label 0.
 
-$$
-p_i=\sigma(\mathbf{w}^{T}\mathbf{x}_i+b)
-$$
+### 3.2 Likelihood function
 
-The probability mass function is:
+Assuming conditional independence of labels given features and parameters $`\theta=(\mathbf{w},b)`$:
 
-$$
-P_\theta(Y_i=y_i\mid\mathbf{x}_i)
-=
-p_i^{y_i}(1-p_i)^{1-y_i}
-$$
+```math
+L(\theta;D)=\prod_{i=1}^{n}p_i^{y_i}(1-p_i)^{1-y_i}
+```
 
-where:
+```math
+\hat{\theta}_{\text{MLE}}=\arg\max_\theta L(\theta;D)
+```
 
-$$
-y_i\in\{0,1\}
-$$
+Likelihood compares parameters for fixed observed data; probability describes possible outcomes for fixed parameters.
 
-When $y_i=1$:
+### 3.3 Log-likelihood
 
-$$
-P_\theta(Y_i=1\mid\mathbf{x}_i)=p_i
-$$
+```math
+\ell(\theta;D)=\log L(\theta;D)=\sum_{i=1}^{n}\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right]
+```
 
-When $y_i=0$:
+```math
+\arg\max_\theta L(\theta;D)=\arg\max_\theta\ell(\theta;D)
+```
 
-$$
-P_\theta(Y_i=0\mid\mathbf{x}_i)=1-p_i
-$$
+The logarithm preserves the maximizer, converts products to sums, simplifies differentiation and improves numerical stability compared with multiplying small probabilities.
 
----
+### 3.4 Negative log-likelihood
 
-### 3.2 Likelihood Function
+```math
+\hat{\theta}_{\text{MLE}}=\arg\min_\theta[-\ell(\theta;D)]
+```
 
-Assuming conditional independence of observations given their
-features and model parameters:
-
-$$
-L(\theta;D)
-=
-\prod_{i=1}^{n}
-p_i^{y_i}(1-p_i)^{1-y_i}
-$$
-
-where:
-
-$$
-\theta=(\mathbf{w},b)
-$$
-
-The likelihood measures how compatible the observed labels are
-with a particular parameter configuration.
-
-Maximum likelihood estimation seeks:
-
-$$
-\hat{\theta}_{\text{MLE}}
-=
-\arg\max_{\theta}L(\theta;D)
-$$
-
-#### Important Distinction
-
-Probability treats the parameters as given and considers
-possible outcomes.
-
-Likelihood treats the observed outcomes as fixed and compares
-different parameter configurations.
+```math
+-\ell(\theta;D)=-\sum_{i=1}^{n}\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right]
+```
 
 ---
 
-### 3.3 Log-Likelihood
+## 4. Binary cross-entropy
 
-Taking the natural logarithm:
+### 4.1 Individual observation loss
 
-$$
-\ell(\theta;D)
-=
-\log L(\theta;D)
-$$
+```math
+\mathcal{L}_i=-\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right]
+```
 
-$$
-\ell(\theta;D)
-=
-\sum_{i=1}^{n}
-\left[
-y_i\log p_i
-+
-(1-y_i)\log(1-p_i)
-\right]
-$$
+```math
+\mathcal{L}_i=\begin{cases}
+-\log p_i, & y_i=1 \\
+-\log(1-p_i), & y_i=0
+\end{cases}
+```
 
-Since the logarithm is strictly increasing:
+Writing $`p_{\text{true}}`$ for the probability assigned to the observed class:
 
-$$
-\arg\max_\theta L(\theta;D)
-=
-\arg\max_\theta \ell(\theta;D)
-$$
-
-Taking logarithms:
-
-- Converts products into sums.
-- Preserves the maximizer.
-- Simplifies differentiation.
-- Improves numerical stability relative to multiplying many
-  small probabilities directly.
-
----
-
-### 3.4 Negative Log-Likelihood
-
-Machine learning optimization problems are commonly expressed
-as minimization problems.
-
-$$
-\hat{\theta}_{\text{MLE}}
-=
-\arg\min_\theta[-\ell(\theta;D)]
-$$
-
-Therefore:
-
-$$
--\ell(\theta;D)
-=
--\sum_{i=1}^{n}
-\left[
-y_i\log p_i
-+
-(1-y_i)\log(1-p_i)
-\right]
-$$
-
----
-
-## 4. Binary Cross-Entropy
-
-### 4.1 Individual Observation Loss
-
-$$
-\mathcal{L}_i
-=
--\left[
-y_i\log p_i
-+
-(1-y_i)\log(1-p_i)
-\right]
-$$
-
-If $y_i=1$:
-
-$$
-\mathcal{L}_i=-\log p_i
-$$
-
-If $y_i=0$:
-
-$$
-\mathcal{L}_i=-\log(1-p_i)
-$$
-
-An equivalent representation using the probability assigned
-to the true class, $p_{\text{true}}$, is:
-
-$$
+```math
 \mathcal{L}_i=-\log p_{\text{true}}
-$$
+```
 
-| Probability assigned to true class | Loss |
-|---:|---:|
+| Probability of true class | Loss |
+| ---: | ---: |
 | 0.99 | 0.0101 |
 | 0.90 | 0.1054 |
 | 0.51 | 0.6733 |
@@ -588,2480 +289,1102 @@ $$
 | 0.10 | 2.3026 |
 | 0.01 | 4.6052 |
 
-#### Mathematical Relationships
+```math
+\lim_{p_{\text{true}}\to1}(-\log p_{\text{true}})=0,\qquad
+\lim_{p_{\text{true}}\to0^+}(-\log p_{\text{true}})=+\infty
+```
 
-$$
-\lim_{p_{\text{true}}\to1}
--\log p_{\text{true}}=0
-$$
+BCE strongly penalizes confidently incorrect predictions.
 
-$$
-\lim_{p_{\text{true}}\to0^+}
--\log p_{\text{true}}=+\infty
-$$
+### 4.2 Mean binary cross-entropy
 
-Consequently, binary cross-entropy strongly penalizes
-confidently incorrect predictions.
+```math
+\boxed{\mathcal{L}_{\text{BCE}}(\theta)=-\frac{1}{n}\sum_{i=1}^{n}[y_i\log p_i+(1-y_i)\log(1-p_i)]}
+```
 
----
+```math
+\mathcal{L}_{\text{BCE}}(\theta)=-\frac{1}{n}\ell(\theta;D)
+```
 
-### 4.2 Mean Binary Cross-Entropy
+```math
+\arg\min_\theta\mathcal{L}_{\text{BCE}}(\theta)=\arg\max_\theta\ell(\theta;D)
+```
 
-$$
-\boxed{
-\mathcal{L}_{\text{BCE}}(\theta)
-=
--\frac{1}{n}
-\sum_{i=1}^{n}
-\left[
-y_i\log p_i
-+
-(1-y_i)\log(1-p_i)
-\right]
-}
-$$
+Minimizing unregularized BCE is equivalent to MLE if a finite optimum exists. Linearly separable data may yield no finite unregularized logistic regression MLE.
 
-The relationship with the log-likelihood is:
+### 4.3 Gradient of binary cross-entropy
 
-$$
-\mathcal{L}_{\text{BCE}}(\theta)
-=
--\frac{1}{n}\ell(\theta;D)
-$$
+```math
+\begin{aligned}
+\frac{\partial\mathcal{L}_i}{\partial p_i}&=-\frac{y_i}{p_i}+\frac{1-y_i}{1-p_i} \\
+&=\frac{p_i-y_i}{p_i(1-p_i)} \\
+\frac{\partial p_i}{\partial z_i}&=p_i(1-p_i) \\
+\frac{\partial\mathcal{L}_i}{\partial z_i}&=\frac{\partial\mathcal{L}_i}{\partial p_i}\frac{\partial p_i}{\partial z_i}=p_i-y_i
+\end{aligned}
+```
 
-Therefore:
+Since $`\partial z_i/\partial w_j=x_{ij}`$ and $`\partial z_i/\partial b=1`$:
 
-$$
-\arg\min_\theta\mathcal{L}_{\text{BCE}}(\theta)
-=
-\arg\max_\theta\ell(\theta;D)
-$$
+```math
+\frac{\partial\mathcal{L}_i}{\partial w_j}=(p_i-y_i)x_{ij}
+```
 
-This establishes the equivalence between minimizing
-unregularized binary cross-entropy and maximum likelihood
-estimation, provided a finite optimum exists.
+```math
+\boxed{\frac{\partial\mathcal{L}_{\text{BCE}}}{\partial w_j}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)x_{ij}}
+```
 
-For linearly separable data, unregularized logistic regression
-may not have a finite maximum likelihood estimate.
+```math
+\boxed{\nabla_{\mathbf{w}}\mathcal{L}_{\text{BCE}}=\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})}
+```
 
----
+```math
+\frac{\partial\mathcal{L}_{\text{BCE}}}{\partial b}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)
+```
 
-### 4.3 Gradient of Binary Cross-Entropy
+| Variable | Dimensions / purpose |
+| --- | --- |
+| X | n by d design matrix, containing the features supplied to the classifier |
+| w | d by 1 coefficient vector |
+| p | n by 1 predicted probability vector |
+| y | n by 1 observed label vector |
+| p minus y | n by 1 probability residual vector |
+| $`X^T(\mathbf{p}-\mathbf{y})`$ | d by 1 summed coefficient gradient |
 
-For an individual observation:
-
-$$
-\frac{\partial\mathcal{L}_i}{\partial p_i}
-=
--\frac{y_i}{p_i}
-+
-\frac{1-y_i}{1-p_i}
-$$
-
-Simplifying:
-
-$$
-\frac{\partial\mathcal{L}_i}{\partial p_i}
-=
-\frac{p_i-y_i}{p_i(1-p_i)}
-$$
-
-Recall:
-
-$$
-\frac{\partial p_i}{\partial z_i}
-=
-p_i(1-p_i)
-$$
-
-Applying the chain rule:
-
-$$
-\frac{\partial\mathcal{L}_i}{\partial z_i}
-=
-\frac{\partial\mathcal{L}_i}{\partial p_i}
-\frac{\partial p_i}{\partial z_i}
-$$
-
-Therefore:
-
-$$
-\boxed{
-\frac{\partial\mathcal{L}_i}{\partial z_i}
-=
-p_i-y_i
-}
-$$
-
-Since:
-
-$$
-\frac{\partial z_i}{\partial w_j}=x_{ij}
-$$
-
-we obtain:
-
-$$
-\frac{\partial\mathcal{L}_i}{\partial w_j}
-=
-(p_i-y_i)x_{ij}
-$$
-
-Averaging across observations:
-
-$$
-\boxed{
-\frac{\partial\mathcal{L}_{\text{BCE}}}{\partial w_j}
-=
-\frac{1}{n}
-\sum_{i=1}^{n}
-(p_i-y_i)x_{ij}
-}
-$$
-
-The vector form is:
-
-$$
-\boxed{
-\nabla_{\mathbf{w}}\mathcal{L}_{\text{BCE}}
-=
-\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})
-}
-$$
-
-For the intercept:
-
-$$
-\boxed{
-\frac{\partial\mathcal{L}_{\text{BCE}}}{\partial b}
-=
-\frac{1}{n}
-\sum_{i=1}^{n}(p_i-y_i)
-}
-$$
-
-#### Variable Dimensions
-
-| Variable | Dimensions |
-|---|---|
-| $X$ | $n\times d$ |
-| $\mathbf{w}$ | $d\times1$ |
-| $\mathbf{p}$ | $n\times1$ |
-| $\mathbf{y}$ | $n\times1$ |
-| $X^T(\mathbf{p}-\mathbf{y})$ | $d\times1$ |
-
-The term $p_i-y_i$ represents the prediction residual in
-probability space.
-
-This relationship is particularly relevant to optimization
-and the influence of individual training observations.
+The residual measures prediction error in probability space. Its product with the feature vector determines the observation's contribution to the gradient; high loss does not by itself establish that an observation is harmful.
 
 ---
 
-## 5. Population Risk and Empirical Risk
+## 5. Population risk and empirical risk
 
-### 5.1 Population Risk
+### 5.1 Population risk
 
-Assume observations are generated by an unknown underlying
-distribution:
+Assume future observations are drawn from the target distribution:
 
-$$
+```math
 (X,Y)\sim P_{\text{data}}
-$$
+```
 
-The population risk is:
+```math
+\boxed{R(\theta)=\mathbb{E}_{(X,Y)\sim P_{\text{data}}}[\mathcal{L}(f_\theta(X),Y)]}
+```
 
-$$
-\boxed{
-R(\theta)
-=
-\mathbb{E}_{(X,Y)\sim P_{\text{data}}}
-\left[
-\mathcal{L}(f_\theta(X),Y)
-\right]
-}
-$$
+R is expected prediction loss. The expectation averages over future observations; the prediction function uses parameters theta.
 
-#### Variable Definitions
+```math
+\theta^*_{\text{population}}=\arg\min_\theta R(\theta)
+```
 
-| Symbol | Meaning |
-|---|---|
-| $R(\theta)$ | Expected loss over the underlying population |
-| $P_{\text{data}}$ | Data-generating distribution |
-| $f_\theta(X)$ | Model prediction for random input $X$ |
-| $\mathcal{L}$ | Loss measuring prediction error |
-| $\mathbb{E}$ | Expectation over the data distribution |
+The population distribution is generally unknown, so this objective cannot be computed directly.
 
-The ideal population-optimal parameters are:
+### 5.2 Empirical risk
 
-$$
-\theta^*_{\text{population}}
-=
-\arg\min_\theta R(\theta)
-$$
+```math
+D_{\text{train}}=\{(\mathbf{x}_i,y_i)\}_{i=1}^{n}
+```
 
-However, the underlying distribution is generally unknown.
+```math
+\boxed{\hat{R}_{\text{train}}(\theta)=\frac{1}{n}\sum_{i=1}^{n}\mathcal{L}(f_\theta(\mathbf{x}_i),y_i)}
+```
 
----
+```math
+\hat{\theta}_{\text{ERM}}=\arg\min_\theta\hat{R}_{\text{train}}(\theta)
+```
 
-### 5.2 Empirical Risk
+In general these minimizers need not coincide:
 
-Given a finite training dataset:
+```math
+\arg\min_\theta\hat{R}_{\text{train}}(\theta)\neq\arg\min_\theta R(\theta)
+```
 
-$$
-D_{\text{train}}
-=
-\{(\mathbf{x}_i,y_i)\}_{i=1}^{n}
-$$
-
-the empirical risk is:
-
-$$
-\boxed{
-\hat{R}_{\text{train}}(\theta)
-=
-\frac{1}{n}
-\sum_{i=1}^{n}
-\mathcal{L}(f_\theta(\mathbf{x}_i),y_i)
-}
-$$
-
-Empirical risk minimization (ERM) seeks:
-
-$$
-\hat{\theta}_{\text{ERM}}
-=
-\arg\min_\theta
-\hat{R}_{\text{train}}(\theta)
-$$
-
-#### Fundamental Learning Problem
-
-In general:
-
-$$
-\arg\min_\theta
-\hat{R}_{\text{train}}(\theta)
-\neq
-\arg\min_\theta
-R(\theta)
-$$
-
-The parameter configuration that minimizes training loss
-need not minimize population risk.
-
-This distinction motivates generalisation, regularisation,
-and statistical learning theory.
+Training loss reflects a finite sample. Population risk reflects expected performance on new observations. The best fit to a finite sample need not be the best population predictor.
 
 ---
 
 ## 6. Generalisation
 
-Generalisation is the ability of a model to achieve good
-predictive performance on unseen observations drawn from
-the relevant data distribution.
+Generalisation is the ability to perform well on unseen observations from the relevant target distribution.
 
-### 6.1 Theoretical Generalisation Gap
+### 6.1 Theoretical generalisation gap
 
-$$
-\boxed{
-G(\theta)
-=
-R(\theta)
--
-\hat{R}_{\text{train}}(\theta)
-}
-$$
+```math
+G(\theta)=R(\theta)-\hat{R}_{\text{train}}(\theta)
+```
 
-where:
+G is the difference between population and training risk. It can be positive or negative.
 
-- $R(\theta)$ is the population risk.
-- $\hat{R}_{\text{train}}(\theta)$ is the training risk.
-- $G(\theta)$ is their difference.
+### 6.2 Validation risk and observed gap
 
-Since population risk is unknown, validation performance
-can be used to estimate this difference.
+For m validation observations, with features and labels denoted by the superscript val:
 
----
+```math
+\hat{R}_{\text{val}}(\theta)=\frac{1}{m}\sum_{i=1}^{m}\mathcal{L}(f_\theta(\mathbf{x}^{\text{val}}_i),y_i^{\text{val}})
+```
 
-### 6.2 Validation Risk
+```math
+\boxed{\hat{G}(\theta)=\hat{R}_{\text{val}}(\theta)-\hat{R}_{\text{train}}(\theta)}
+```
 
-Let $m$ denote the number of validation observations.
+For accuracy (higher is better), reverse the subtraction:
 
-$$
-\hat{R}_{\text{val}}(\theta)
-=
-\frac{1}{m}
-\sum_{i=1}^{m}
-\mathcal{L}
-\left(
-f_\theta(\mathbf{x}^{\text{val}}_i),
-y_i^{\text{val}}
-\right)
-$$
+```math
+\hat{G}_{\text{acc}}=Accuracy_{\text{train}}-Accuracy_{\text{val}}
+```
 
-The estimated generalisation gap is:
+| Training accuracy | Validation accuracy | Gap | Possible interpretation |
+| ---: | ---: | ---: | --- |
+| 75% | 73% | 2 percentage points | Underfitting |
+| 97% | 95% | 2 percentage points | Good generalisation |
+| 100% | 82% | 18 percentage points | Overfitting |
 
-$$
-\boxed{
-\hat{G}(\theta)
-=
-\hat{R}_{\text{val}}(\theta)
--
-\hat{R}_{\text{train}}(\theta)
-}
-$$
-
-For metrics where higher values are better, such as accuracy:
-
-$$
-\boxed{
-\hat{G}_{\text{accuracy}}
-=
-\operatorname{Accuracy}_{\text{train}}
--
-\operatorname{Accuracy}_{\text{val}}
-}
-$$
-
-#### Interpretation
-
-| Observation | Possible Explanation |
-|---|---|
-| Low training loss, high validation loss | Overfitting |
-| High training loss, high validation loss | Underfitting |
-| Low training loss, low validation loss | Good generalisation |
-| Small generalisation gap | Similar train and validation performance |
-| Negative generalisation gap | Validation set may be easier or sampling variation may be present |
-
-A small generalisation gap alone does not establish good
-generalisation.
-
-Validation risk is a noisy estimate of population risk.
-Repeated model selection using the same validation set
-can introduce selection bias.
+These are illustrative results, not measured outcomes. Low training and validation loss together are more informative than a small gap alone. A negative gap can arise from sampling variation or an easier validation set. Repeated selection using the same validation data can bias the estimated performance. Preserve independent final evaluation data.
 
 ---
 
-## 7. Regularized Empirical Risk Minimization
+## 7. Regularized empirical risk minimization
 
-### 7.1 General Objective
+### 7.1 General objective
 
-Instead of minimizing training loss alone:
+```math
+\boxed{\mathcal{J}(\theta)=\hat{R}_{\text{train}}(\theta)+\lambda\Omega(\theta)}
+```
 
-$$
-\hat{\theta}
-=
-\arg\min_\theta
-\hat{R}_{\text{train}}(\theta)
-$$
-
-introduce a regularisation penalty:
-
-$$
-\boxed{
-\mathcal{J}(\theta)
-=
-\hat{R}_{\text{train}}(\theta)
-+
-\lambda\Omega(\theta)
-}
-$$
-
-The learned parameters are:
-
-$$
-\boxed{
-\hat{\theta}_{\lambda}
-=
-\arg\min_\theta
-\left[
-\hat{R}_{\text{train}}(\theta)
-+
-\lambda\Omega(\theta)
-\right]
-}
-$$
-
-#### Variable Definitions
+```math
+\hat{\theta}_{\lambda}=\arg\min_\theta[\hat{R}_{\text{train}}(\theta)+\lambda\Omega(\theta)]
+```
 
 | Symbol | Meaning |
-|---|---|
-| $\mathcal{J}(\theta)$ | Complete optimization objective |
-| $\hat{R}_{\text{train}}(\theta)$ | Empirical prediction loss |
-| $\Omega(\theta)$ | Penalty measuring undesirable parameter configurations |
-| $\lambda\geq0$ | Strength of the regularisation penalty |
-| $\hat{\theta}_{\lambda}$ | Parameters learned under regularisation strength $\lambda$ |
+| --- | --- |
+| J | Complete optimization objective |
+| Training risk | Unpenalized mean prediction loss |
+| Omega | Penalty measuring undesirable parameter configurations |
+| lambda | Nonnegative regularisation strength |
+| $`\hat{\theta}_{\lambda}`$ | Parameters learned at that strength |
 
-#### Mathematical Relationships
+For zero regularisation, the objective reduces to ERM:
 
-When:
+```math
+\lambda=0\implies\mathcal{J}(\theta)=\hat{R}_{\text{train}}(\theta)
+```
 
-$$
-\lambda=0
-$$
+For two strengths with $`\lambda_2>\lambda_1\geq0`$, assuming global minimizers exist, with the dataset, loss and penalty fixed:
 
-the objective reduces to ordinary empirical risk minimization.
+```math
+\Omega(\hat{\theta}_{\lambda_2})\leq\Omega(\hat{\theta}_{\lambda_1})
+```
 
-$$
-\mathcal{J}(\theta)
-=
-\hat{R}_{\text{train}}(\theta)
-$$
+```math
+\hat{R}_{\text{train}}(\hat{\theta}_{\lambda_2})\geq\hat{R}_{\text{train}}(\hat{\theta}_{\lambda_1})
+```
 
-As $\lambda$ increases, the penalty receives greater relative
-importance.
-
-For two values $\lambda_2>\lambda_1\geq0$, assuming global
-minimizers exist and all other conditions remain fixed:
-
-$$
-\Omega(\hat{\theta}_{\lambda_2})
-\leq
-\Omega(\hat{\theta}_{\lambda_1})
-$$
-
-$$
-\hat{R}_{\text{train}}(\hat{\theta}_{\lambda_2})
-\geq
-\hat{R}_{\text{train}}(\hat{\theta}_{\lambda_1})
-$$
-
-Stronger regularisation cannot increase the optimal penalty
-value, but may increase unpenalized training loss.
-
-This does not imply that validation or population loss
-must improve.
+Proof: each minimizer has an objective value no larger than that of the other candidate under its own strength. Adding the two inequalities yields the first relationship; substituting it into the inequality for the smaller strength yields the second. Validation and population loss need not be monotonic.
 
 ---
 
-## 8. L2 Regularisation
+## 8. L2 regularisation
 
-### 8.1 Euclidean Norm
+### 8.1 Euclidean norm and penalty
 
-$$
-\|\mathbf{w}\|_2
-=
-\sqrt{\sum_{j=1}^{d}w_j^2}
-$$
+```math
+\Vert\mathbf{w}\Vert_2=\sqrt{\sum_{j=1}^{d}w_j^2},\qquad
+\Vert\mathbf{w}\Vert_2^2=\sum_{j=1}^{d}w_j^2
+```
 
-The squared Euclidean norm is:
-
-$$
-\|\mathbf{w}\|_2^2
-=
-\sum_{j=1}^{d}w_j^2
-$$
-
-The L2 regularisation penalty is:
-
-$$
-\boxed{
-\Omega_{L2}(\mathbf{w})
-=
-\frac{1}{2}\|\mathbf{w}\|_2^2
-}
-$$
+```math
+\Omega_{L2}(\mathbf{w})=\frac{1}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
 The factor of one-half simplifies differentiation.
 
----
+### 8.2 L2-regularized logistic regression
 
-### 8.2 L2-Regularized Logistic Regression
+Using the mean-loss convention and an unpenalized intercept:
 
-Using the mean negative log-likelihood convention:
+```math
+\boxed{\mathcal{J}(\mathbf{w},b)=-\frac{1}{n}\sum_{i=1}^{n}[y_i\log p_i+(1-y_i)\log(1-p_i)]+\frac{\lambda}{2}\sum_{j=1}^{d}w_j^2}
+```
 
-$$
-\boxed{
-\mathcal{J}(\mathbf{w},b)
-=
--\frac{1}{n}
-\sum_{i=1}^{n}
-\left[
-y_i\log p_i
-+
-(1-y_i)\log(1-p_i)
-\right]
-+
-\frac{\lambda}{2}
-\sum_{j=1}^{d}w_j^2
-}
-$$
+```math
+\mathcal{J}(\mathbf{w},b)=\mathcal{L}_{\text{BCE}}(\mathbf{w},b)+\frac{\lambda}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
-Equivalently:
+Increasing lambda raises the cost of large coefficients. The penalty grows quadratically with coefficient magnitude. The optimal overall norm cannot increase as lambda increases, but individual coefficients need not decrease monotonically. L2 does not generally force coefficients to exactly zero.
 
-$$
-\mathcal{J}(\mathbf{w},b)
-=
-\mathcal{L}_{\text{BCE}}(\mathbf{w},b)
-+
-\frac{\lambda}{2}\|\mathbf{w}\|_2^2
-$$
+### 8.3 Numerical illustration
 
-The intercept $b$ is assumed to be unpenalized.
+```math
+\mathbf{w}_A=(10,8),\qquad\mathbf{w}_B=(2,1)
+```
 
-#### Mathematical Relationships
+```math
+\Vert\mathbf{w}_A\Vert_2^2=164,\qquad\Vert\mathbf{w}_B\Vert_2^2=5
+```
 
-- Increasing $\lambda$ increases the cost of large coefficients.
-- Increasing $|w_j|$ increases the penalty quadratically.
-- Larger coefficients receive larger penalty gradients.
-- L2 regularisation generally shrinks coefficients without
-  forcing them to be exactly zero.
+Assume training losses of 0.05 and 0.20 respectively:
 
-Although the overall coefficient norm decreases with stronger
-regularisation at a global optimum, individual coefficients
-need not decrease monotonically.
+```math
+\hat{R}_A=0.05,\qquad\hat{R}_B=0.20
+```
 
----
+```math
+\mathcal{J}_A=0.05+82\lambda,\qquad\mathcal{J}_B=0.20+2.5\lambda
+```
 
-### 8.3 Numerical Illustration
+The critical strength at which the objectives are equal:
 
-Consider two fixed candidate models:
+```math
+\begin{aligned}
+0.05+82\lambda&=0.20+2.5\lambda \\
+79.5\lambda&=0.15 \\
+\lambda^*&=\frac{0.15}{79.5}\approx0.001887
+\end{aligned}
+```
 
-$$
-\mathbf{w}_A=(10,8)
-$$
-
-$$
-\mathbf{w}_B=(2,1)
-$$
-
-Their squared norms are:
-
-$$
-\|\mathbf{w}_A\|_2^2=164
-$$
-
-$$
-\|\mathbf{w}_B\|_2^2=5
-$$
-
-Suppose their training losses are:
-
-$$
-\hat{R}_A=0.05
-$$
-
-$$
-\hat{R}_B=0.20
-$$
-
-Their regularized objectives become:
-
-$$
-\mathcal{J}_A=0.05+82\lambda
-$$
-
-$$
-\mathcal{J}_B=0.20+2.5\lambda
-$$
-
-The critical regularisation strength at which both objectives
-are equal is obtained from:
-
-$$
-0.05+82\lambda
-=
-0.20+2.5\lambda
-$$
-
-$$
-79.5\lambda=0.15
-$$
-
-$$
-\lambda^*
-=
-\frac{0.15}{79.5}
-\approx0.001887
-$$
-
-Therefore:
-
-- When $\lambda<\lambda^*$, Model A has a lower objective.
-- When $\lambda=\lambda^*$, both objectives are equal.
-- When $\lambda>\lambda^*$, Model B has a lower objective.
-
-This illustrates how regularisation may favor a model with
-higher training loss but smaller coefficients.
-
-The example compares two fixed models rather than solving
-the complete optimization problem.
+Below this strength Model A is preferred; at the critical value both tie; above it Model B is preferred. This compares two fixed candidate models, not the full optimization problem. A smaller objective does not establish better generalisation.
 
 ---
 
-## 9. L1 and Elastic Net Regularisation
+## 9. L1 and Elastic Net regularisation
 
-### 9.1 L1 Regularisation
+### 9.1 L1 regularisation
 
-The L1 norm is:
+```math
+\Vert\mathbf{w}\Vert_1=\sum_{j=1}^{d}\lvert w_j\rvert
+```
 
-$$
-\|\mathbf{w}\|_1
-=
-\sum_{j=1}^{d}|w_j|
-$$
+```math
+\mathcal{J}(\theta)=\hat{R}_{\text{train}}(\theta)+\lambda\Vert\mathbf{w}\Vert_1
+```
 
-The L1-regularized objective is:
-
-$$
-\boxed{
-\mathcal{J}(\theta)
-=
-\hat{R}_{\text{train}}(\theta)
-+
-\lambda\|\mathbf{w}\|_1
-}
-$$
-
-For nonzero coefficients:
-
-$$
-\frac{\partial |w_j|}{\partial w_j}
-=
-\begin{cases}
-1, & w_j>0\\
+```math
+\frac{d\lvert w_j\rvert}{dw_j}=\begin{cases}
+1, & w_j>0 \\
 -1, & w_j<0
 \end{cases}
-$$
+```
 
-At zero, the subgradient is:
+At zero the ordinary derivative does not exist; the subgradient is:
 
-$$
-\partial |w_j|\big|_{w_j=0}=[-1,1]
-$$
+```math
+\partial\lvert w_j\rvert\big\rvert_{w_j=0}=[-1,1]
+```
 
-Unlike L2 regularisation, L1 regularisation can encourage
-coefficients to become exactly zero.
-
----
+L1 can yield exactly zero coefficients, encouraging sparse solutions.
 
 ### 9.2 Elastic Net
 
-Elastic Net combines L1 and L2 penalties.
+```math
+\boxed{\mathcal{J}(\theta)=\hat{R}_{\text{train}}(\theta)+\lambda\left[\rho\Vert\mathbf{w}\Vert_1+\frac{1-\rho}{2}\Vert\mathbf{w}\Vert_2^2\right]}
+```
 
-$$
-\boxed{
-\mathcal{J}(\theta)
-=
-\hat{R}_{\text{train}}(\theta)
-+
-\lambda
-\left[
-\rho\|\mathbf{w}\|_1
-+
-\frac{1-\rho}{2}\|\mathbf{w}\|_2^2
-\right]
-}
-$$
-
-where:
-
-$$
-\rho\in[0,1]
-$$
-
-| Symbol | Meaning |
-|---|---|
-| $\lambda$ | Overall regularisation strength |
-| $\rho$ | Relative contribution of L1 regularisation |
-| $1-\rho$ | Relative contribution of L2 regularisation |
-
-Special cases:
-
-$$
-\rho=0
-\implies
-\text{L2 regularisation}
-$$
-
-$$
-\rho=1
-\implies
-\text{L1 regularisation}
-$$
-
-$$
-0<\rho<1
-\implies
-\text{Elastic Net}
-$$
+Lambda controls overall penalty strength; rho controls the L1 fraction, with $`\rho\in[0,1]`$. At rho = 0, the penalty is L2; at rho = 1 it is L1; intermediate values combine both.
 
 ### 9.3 Comparison
 
 | Property | L1 | L2 |
-|---|---|---|
-| Penalty | $\sum_j |w_j|$ | $\frac{1}{2}\sum_j w_j^2$ |
-| Penalty growth | Linear | Quadratic |
+| --- | --- | --- |
+| Penalty | Sum of absolute coefficients | Half the sum of squared coefficients |
+| Growth | Linear | Quadratic |
 | Exact zero coefficients | Possible | Generally uncommon |
 | Sparsity | Encouraged | Not directly encouraged |
 | Differentiability | Not at zero | Everywhere |
-| Bayesian interpretation | Laplace prior | Gaussian prior |
+| Bayesian interpretation | Independent Laplace prior | Isotropic Gaussian prior |
 
 ---
 
-## 10. Gradient-Based Optimization
+## 10. Gradient-based optimization
 
-### 10.1 Unregularized Gradient Descent
+### 10.1 Gradient descent
 
-Gradient descent updates model parameters in the opposite
-direction of the objective gradient.
+```math
+\boxed{\theta^{(t+1)}=\theta^{(t)}-\eta\nabla_\theta\mathcal{J}(\theta^{(t)})}
+```
 
-$$
-\boxed{
-\theta^{(t+1)}
-=
-\theta^{(t)}
--
-\eta\nabla_\theta\mathcal{J}(\theta^{(t)})
-}
-$$
+The superscript t denotes iteration; eta is a positive learning rate; the gradient points toward increasing objective values. The update takes the opposite direction. A larger step size yields a larger update for a fixed gradient, but may destabilize optimization. For unregularized gradient descent, J equals the empirical risk.
 
-#### Variable Definitions
+### 10.2 Gradient of the L2 penalty
 
-| Symbol | Meaning |
-|---|---|
-| $\theta^{(t)}$ | Parameters at iteration $t$ |
-| $\theta^{(t+1)}$ | Updated parameters |
-| $\eta>0$ | Learning rate |
-| $\nabla_\theta\mathcal{J}$ | Gradient of objective with respect to parameters |
+```math
+\frac{\partial}{\partial w_j}\left(\frac{1}{2}\sum_{k=1}^{d}w_k^2\right)=w_j
+```
 
-The learning rate determines the magnitude of the update.
+```math
+\frac{\partial}{\partial w_j}\left(\frac{\lambda}{2}\Vert\mathbf{w}\Vert_2^2\right)=\lambda w_j
+```
 
-A larger learning rate produces a larger update for the
-same gradient but may cause instability.
+```math
+\nabla_{\mathbf{w}}\left(\frac{\lambda}{2}\Vert\mathbf{w}\Vert_2^2\right)=\lambda\mathbf{w}
+```
 
----
+### 10.3 Regularized logistic regression gradient
 
-### 10.2 Gradient of the L2 Penalty
+```math
+\boxed{\nabla_{\mathbf{w}}\mathcal{J}=\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})+\lambda\mathbf{w}}
+```
 
-$$
-\Omega_{L2}(\mathbf{w})
-=
-\frac{1}{2}
-\sum_{j=1}^{d}w_j^2
-$$
+```math
+\frac{\partial\mathcal{J}}{\partial w_j}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)x_{ij}+\lambda w_j
+```
 
-Differentiating with respect to $w_j$:
+For the unpenalized intercept:
 
-$$
-\frac{\partial\Omega_{L2}}{\partial w_j}
-=
-w_j
-$$
+```math
+\frac{\partial\mathcal{J}}{\partial b}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)
+```
 
-Including regularisation strength:
+At a differentiable optimum the gradient vanishes:
 
-$$
-\frac{\partial}{\partial w_j}
-\left(
-\frac{\lambda}{2}\|\mathbf{w}\|_2^2
-\right)
-=
-\lambda w_j
-$$
+```math
+\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})=-\lambda\mathbf{w},\qquad\sum_{i=1}^{n}(p_i-y_i)=0
+```
 
-In vector form:
+The first equation balances the prediction gradient against the penalty gradient. The second implies that the mean predicted training probability equals the observed positive proportion when the intercept is unpenalized.
 
-$$
-\nabla_{\mathbf{w}}
-\left(
-\frac{\lambda}{2}\|\mathbf{w}\|_2^2
-\right)
-=
-\lambda\mathbf{w}
-$$
+### 10.4 Weight decay interpretation
 
----
+```math
+\begin{aligned}
+\mathbf{w}^{(t+1)}&=\mathbf{w}^{(t)}-\eta[\nabla_{\mathbf{w}}\hat{R}_{\text{train}}+\lambda\mathbf{w}^{(t)}] \\
+&=(1-\eta\lambda)\mathbf{w}^{(t)}-\eta\nabla_{\mathbf{w}}\hat{R}_{\text{train}}
+\end{aligned}
+```
 
-### 10.3 Regularized Logistic Regression Gradient
+When $`0<\eta\lambda<1`$, the factor $`1-\eta\lambda`$ is between zero and one. The shrinkage component alone moves weights toward zero without changing their sign. The data gradient may counteract that shrinkage. All gradients in the update are evaluated at the current parameters.
 
-Combining the binary cross-entropy gradient and L2 penalty:
+This is the ordinary gradient descent update; the project's L-BFGS optimizer does not use this literal rule.
 
-$$
-\boxed{
-\nabla_{\mathbf{w}}\mathcal{J}
-=
-\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})
-+
-\lambda\mathbf{w}
-}
-$$
+### 10.5 Convexity of logistic regression
 
-For an individual coefficient:
+Define W as the n by n diagonal matrix with entries equal to sigmoid derivatives:
 
-$$
-\frac{\partial\mathcal{J}}{\partial w_j}
-=
-\frac{1}{n}
-\sum_{i=1}^{n}
-(p_i-y_i)x_{ij}
-+
-\lambda w_j
-$$
+```math
+W=\mathrm{diag}(p_1(1-p_1),\ldots,p_n(1-p_n))
+```
 
-Since the intercept is unpenalized:
+The coefficient Hessian, holding the intercept fixed, is:
 
-$$
-\frac{\partial\mathcal{J}}{\partial b}
-=
-\frac{1}{n}
-\sum_{i=1}^{n}(p_i-y_i)
-$$
+```math
+\boxed{H=\frac{1}{n}X^TWX+\lambda I_d}
+```
 
-At a differentiable optimum:
+H is the d by d second-derivative matrix; I is the identity matrix; W weights each observation by its probability curvature.
 
-$$
-\nabla_{\mathbf{w}}\mathcal{J}=0
-$$
+```math
+p_i(1-p_i)\geq0\implies X^TWX\succeq0
+```
 
-Therefore:
+```math
+\lambda>0\implies H\succ0
+```
 
-$$
-\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})
-=
--\lambda\mathbf{w}
-$$
-
-The optimum balances the prediction-loss gradient against
-the regularisation gradient.
+The objective is strictly convex in the coefficients for a fixed intercept and positive L2 penalty. The complete objective is jointly convex in coefficients and intercept. With finite parameters and both classes present, positive L2 regularisation also gives a unique finite optimum. Convexity helps make repeated retraining more tractable for valuation.
 
 ---
 
-### 10.4 Weight Decay Interpretation
+## 11. Feature standardization
 
-Using ordinary gradient descent:
+### 11.1 Feature mean, variance and standard deviation
 
-$$
-\mathbf{w}^{(t+1)}
-=
-\mathbf{w}^{(t)}
--
-\eta
-\left[
-\nabla_{\mathbf{w}}\hat{R}_{\text{train}}
-+
-\lambda\mathbf{w}^{(t)}
-\right]
-$$
+For feature j, compute the following using only the n training observations:
 
-Rearranging:
+```math
+\mu_j=\frac{1}{n}\sum_{i=1}^{n}x_{ij}
+```
 
-$$
-\boxed{
-\mathbf{w}^{(t+1)}
-=
-(1-\eta\lambda)\mathbf{w}^{(t)}
--
-\eta\nabla_{\mathbf{w}}\hat{R}_{\text{train}}
-}
-$$
+```math
+s_j^2=\frac{1}{n}\sum_{i=1}^{n}(x_{ij}-\mu_j)^2,\qquad s_j=\sqrt{s_j^2}
+```
 
-The update consists of:
+Mu is the training mean, s squared is the variance using the population variance convention (denominator n), and s is the standard deviation. This matches StandardScaler's variance convention.
 
-1. Coefficient shrinkage.
-2. A gradient update that reduces prediction loss.
+### 11.2 Standardized feature
 
-The shrinkage component is:
-
-$$
-(1-\eta\lambda)\mathbf{w}^{(t)}
-$$
-
-For:
-
-$$
-0<\eta\lambda<1
-$$
-
-the multiplicative shrinkage factor satisfies:
-
-$$
-0<1-\eta\lambda<1
-$$
-
-Consequently, the shrinkage component moves coefficients
-towards zero without changing their signs.
-
-This derivation applies to ordinary gradient descent.
-The current logistic regression implementation uses L-BFGS,
-so its literal update rule is different.
-
----
-
-### 10.5 Convexity of Logistic Regression
-
-Define the diagonal matrix:
-
-$$
-W=\operatorname{diag}
-\left(
-p_1(1-p_1),\ldots,p_n(1-p_n)
-\right)
-$$
-
-where:
-
-$$
-W\in\mathbb{R}^{n\times n}
-$$
-
-The Hessian of the L2-regularized objective with respect
-to the coefficients, holding the intercept fixed, is:
-
-$$
-\boxed{
-H=
-\frac{1}{n}X^TWX+\lambda I_d
-}
-$$
-
-where:
-
-- $H$ is the matrix of second-order partial derivatives.
-- $I_d$ is the $d$-dimensional identity matrix.
-- $W$ contains the sigmoid derivatives.
-- $\lambda I_d$ is the curvature introduced by L2 regularisation.
-
-Since:
-
-$$
-p_i(1-p_i)\geq0
-$$
-
-we have:
-
-$$
-X^TWX\succeq0
-$$
-
-For $\lambda>0$:
-
-$$
-H\succ0
-$$
-
-Thus, the objective is strictly convex in $\mathbf{w}$
-for a fixed intercept.
-
-The complete regularized logistic regression objective
-is convex jointly in the coefficients and intercept.
-
-Convexity is useful for data valuation because it reduces
-the complications associated with non-convex optimization
-when repeatedly retraining models.
-
----
-
-## 11. Feature Standardization
-
-### 11.1 Feature Mean
-
-For feature $j$:
-
-$$
-\mu_j
-=
-\frac{1}{n}
-\sum_{i=1}^{n}x_{ij}
-$$
-
-### 11.2 Feature Variance
-
-Using the population variance convention employed by
-StandardScaler:
-
-$$
-s_j^2
-=
-\frac{1}{n}
-\sum_{i=1}^{n}
-(x_{ij}-\mu_j)^2
-$$
-
-### 11.3 Standard Deviation
-
-$$
-s_j
-=
-\sqrt{
-\frac{1}{n}
-\sum_{i=1}^{n}
-(x_{ij}-\mu_j)^2
-}
-$$
-
-### 11.4 Standardized Feature
-
-$$
-\boxed{
-x'_{ij}
-=
-\frac{x_{ij}-\mu_j}{s_j}
-}
-$$
+```math
+\boxed{x'_{ij}=\frac{x_{ij}-\mu_j}{s_j}}
+```
 
 For a nonconstant training feature:
 
-$$
-\operatorname{Mean}(x'_j)=0
-$$
+```math
+Mean(x'_j)=0,\qquad Var(x'_j)=1
+```
 
-$$
-\operatorname{Var}(x'_j)=1
-$$
+For a constant feature, use the scaler's actual scaling factor of 1 instead of dividing by zero; its centered training values remain zero. All preprocessing statistics must be learned using the training dataset only. Validation and test features must be transformed with those same statistics.
 
-For constant features, a scaling factor of 1 is used
-to avoid division by zero.
+### 11.3 Relationship between feature scale and regularisation
 
-All preprocessing statistics must be learned using the
-training dataset only.
+Let c be a nonzero rescaling constant. To preserve the original linear contribution:
 
-Validation and test observations are transformed using
-the corresponding training statistics.
+```math
+x'_j=cx_j,\qquad w'_jx'_j=w_jx_j
+```
 
----
+```math
+w'_j=\frac{w_j}{c},\qquad (w'_j)^2=\frac{w_j^2}{c^2}
+```
 
-### 11.5 Relationship Between Feature Scale and Regularisation
+Rescaling features can alter their penalty without changing their predictive contribution. Standardization makes penalties more comparable across features.
 
-Suppose a feature is rescaled by a nonzero constant $c$:
+### 11.4 Coefficients in the original feature space
 
-$$
-x'_j=cx_j
-$$
+If the model is trained on standardized features, its score is:
 
-To preserve the same linear contribution:
+```math
+\begin{aligned}
+z&=\sum_{j=1}^{d}w_j\frac{x_j-\mu_j}{s_j}+b \\
+&=\sum_{j=1}^{d}\frac{w_j}{s_j}x_j+b-\sum_{j=1}^{d}\frac{w_j\mu_j}{s_j}
+\end{aligned}
+```
 
-$$
-w'_jx'_j=w_jx_j
-$$
+The equivalent raw-feature coefficients and intercept are:
 
-Therefore:
+```math
+w_j^{\text{original}}=\frac{w_j}{s_j},\qquad b^{\text{original}}=b-\sum_{j=1}^{d}\frac{w_j\mu_j}{s_j}
+```
 
-$$
-w'_j=\frac{w_j}{c}
-$$
-
-The corresponding squared coefficient becomes:
-
-$$
-(w'_j)^2=\frac{w_j^2}{c^2}
-$$
-
-Consequently, changing feature scale can change the
-regularisation penalty without changing the original
-predictive contribution.
-
-Standardization makes coefficient penalties more comparable
-across features.
+Here w and b refer to the trained standardized-feature model; use the scaler's actual positive scaling factor for s, including constant features. This transformation is useful when comparing models fitted with different preprocessing statistics.
 
 ---
 
-### 11.6 Coefficients in the Original Feature Space
+## 12. Bias-variance trade-off
 
-Suppose logistic regression is trained on standardized features.
+### 12.1 Expected prediction
 
-$$
-z
-=
-\sum_{j=1}^{d}
-w_j\frac{x_j-\mu_j}{s_j}
-+b
-$$
+Let D denote a randomly drawn training dataset, and let the fitted prediction at a fixed input x be $`\hat{f}_D(x)`$. The expectation is over training datasets and any randomness in the learning procedure:
 
-Expanding:
-
-$$
-z
-=
-\sum_{j=1}^{d}
-\frac{w_j}{s_j}x_j
-+
-b
--
-\sum_{j=1}^{d}
-\frac{w_j\mu_j}{s_j}
-$$
-
-The equivalent original-scale coefficients are:
-
-$$
-w_j^{\text{original}}
-=
-\frac{w_j}{s_j}
-$$
-
-The equivalent original-scale intercept is:
-
-$$
-b^{\text{original}}
-=
-b-
-\sum_{j=1}^{d}
-\frac{w_j\mu_j}{s_j}
-$$
-
-For constant features, use the actual scaling factor
-implemented by the scaler.
-
-This distinction matters when interpreting learned coefficients
-or comparing models fitted with different preprocessing
-statistics.
-
----
-
-## 12. Bias-Variance Trade-Off
-
-### 12.1 Expected Prediction
-
-Let $\hat{f}_D(x)$ denote a model trained on random dataset $D$.
-
-Its expected prediction across possible training datasets is:
-
-$$
-\bar{f}(x)
-=
-\mathbb{E}_D[\hat{f}_D(x)]
-$$
-
-The expectation is over the randomness of the training dataset
-and, where applicable, the learning procedure.
-
----
+```math
+\bar{f}(x)=\mathbb{E}_D[\hat{f}_D(x)]
+```
 
 ### 12.2 Bias
 
-$$
-\boxed{
-\operatorname{Bias}[\hat{f}(x)]
-=
-\mathbb{E}_D[\hat{f}_D(x)]-f^*(x)
-}
-$$
-
-where:
-
-$$
+```math
 f^*(x)=\mathbb{E}[Y\mid X=x]
-$$
+```
 
-Bias measures the systematic difference between the average
-learned prediction and the target conditional expectation.
+```math
+\boxed{Bias(\hat{f}(x))=\mathbb{E}_D[\hat{f}_D(x)]-f^*(x)}
+```
 
----
+The target conditional mean is f-star; bias measures the systematic deviation of the average prediction from that target.
 
 ### 12.3 Variance
 
-$$
-\boxed{
-\operatorname{Var}[\hat{f}(x)]
-=
-\mathbb{E}_D
-\left[
-\left(
-\hat{f}_D(x)-\bar{f}(x)
-\right)^2
-\right]
-}
-$$
+```math
+\boxed{Var(\hat{f}(x))=\mathbb{E}_D[(\hat{f}_D(x)-\bar{f}(x))^2]}
+```
 
-Variance measures how sensitive learned predictions are to
-changes in the training dataset.
+Variance measures sensitivity of predictions to changes in the training sample and, if included in the expectation, randomness of training.
 
----
+### 12.4 Bias-variance decomposition
 
-### 12.4 Bias-Variance Decomposition
+For squared-error loss, at a fixed x, assuming the test response is independent of the training procedure conditional on x:
 
-For squared-error prediction loss, assuming the test
-observation is independent of the training procedure:
-
-$$
-\boxed{
-\mathbb{E}_{D,Y\mid x}
-\left[
-(Y-\hat{f}_D(x))^2
-\right]
-=
-\operatorname{Bias}[\hat{f}(x)]^2
-+
-\operatorname{Var}[\hat{f}(x)]
-+
-\operatorname{Var}(Y\mid X=x)
-}
-$$
-
-The three components are:
+```math
+\boxed{\mathbb{E}_{D,Y\mid x}[(Y-\hat{f}_D(x))^2]=Bias(\hat{f}(x))^2+Var(\hat{f}(x))+Var(Y\mid X=x)}
+```
 
 | Component | Interpretation |
-|---|---|
-| Bias squared | Systematic prediction error |
-| Variance | Sensitivity to training data |
+| --- | --- |
+| Squared bias | Systematic prediction error |
+| Variance | Sensitivity to training randomness |
 | Conditional response variance | Irreducible uncertainty |
 
-For binary classification with true conditional probability
-$p^*(x)$:
+For a binary response with true conditional probability p-star:
 
-$$
-p^*(x)=P(Y=1\mid X=x)
-$$
+```math
+p^*(x)=P(Y=1\mid X=x),\qquad Var(Y\mid X=x)=p^*(x)(1-p^*(x))
+```
 
-$$
-\operatorname{Var}(Y\mid X=x)
-=
-p^*(x)(1-p^*(x))
-$$
+The additive decomposition applies to squared error, including the binary Brier loss; it does not apply unchanged to binary cross-entropy or classification error.
 
-The standard additive bias-variance decomposition above
-applies to squared-error loss, including squared error
-on binary probabilities (Brier loss).
+### 12.5 Effect of regularisation
 
-It should not be assumed to apply unchanged to binary
-cross-entropy or classification error.
+For a fixed dataset and global minimizers, increasing L2 penalty strength cannot increase the coefficient norm:
 
----
+```math
+\lambda_2>\lambda_1\geq0\implies\Vert\hat{\mathbf{w}}_{\lambda_2}\Vert_2\leq\Vert\hat{\mathbf{w}}_{\lambda_1}\Vert_2
+```
 
-### 12.5 Effect of Regularisation
+Stronger regularisation often increases bias and reduces variance. Generalisation improves only if the overall expected prediction loss decreases. These are typical tendencies, not universal pointwise guarantees.
 
-Typical qualitative relationships:
+### 12.6 Extreme regularisation
 
-$$
-\lambda\uparrow
-\implies
-\|\mathbf{w}\|_2\downarrow
-$$
+Assuming the training sample contains both classes and the intercept is unpenalized:
 
-Stronger regularisation often:
+```math
+\lambda\to+\infty\implies\hat{\mathbf{w}}_\lambda\to\mathbf{0}
+```
 
-- Increases bias.
-- Reduces variance.
-- Reduces sensitivity to individual observations.
-- Improves generalisation when the variance reduction
-  outweighs the additional bias.
+The empirical positive-class fraction is:
 
-These are typical tendencies rather than universal
-guarantees, particularly for bias and variance at
-individual input points.
+```math
+\bar{y}=\frac{1}{n}\sum_{i=1}^{n}y_i
+```
+
+```math
+\hat{b}_\lambda\to\log\left(\frac{\bar{y}}{1-\bar{y}}\right)
+```
+
+```math
+p_\lambda(x)=\sigma(\hat{\mathbf{w}}_\lambda^Tx+\hat{b}_\lambda)\to\bar{y}
+```
+
+The prediction becomes independent of the features, illustrating underfitting due to excessive regularisation.
 
 ---
 
-### 12.6 Extreme Regularisation
+## 13. Bayesian interpretation of regularisation
 
-Assuming the intercept is unpenalized and both classes
-are present:
+### 13.1 Bayes' theorem
 
-$$
-\lambda\to+\infty
-\implies
-\mathbf{w}\to\mathbf{0}
-$$
+For continuous model parameters, use densities:
 
-Consequently:
+```math
+\boxed{p(\theta\mid D)=\frac{p(D\mid\theta)p(\theta)}{p(D)}}
+```
 
-$$
-p(x)
-=
-\sigma(\mathbf{w}^T\mathbf{x}+b)
-\to
-\sigma(b)
-$$
+| Symbol | Definition |
+| --- | --- |
+| $`p(\theta\mid D)`$ | Posterior density |
+| $`p(D\mid\theta)`$ | Likelihood |
+| $`p(\theta)`$ | Prior density |
+| $`p(D)`$ | Marginal likelihood or evidence |
+| theta | Unknown model parameters |
+| D | Observed dataset |
 
-The optimal intercept-only prediction approaches the
-empirical positive-class proportion:
+The marginal likelihood for a proper prior is:
 
-$$
-\bar{y}
-=
-\frac{1}{n}\sum_{i=1}^{n}y_i
-$$
+```math
+p(D)=\int p(D\mid\theta)p(\theta)\,d\theta
+```
 
-$$
-b
-\to
-\log\left(\frac{\bar{y}}{1-\bar{y}}\right)
-$$
+For logistic regression the input features are conditioned on; this conditioning is omitted here for notational simplicity.
 
-Therefore:
+### 13.2 Maximum likelihood estimation
 
-$$
-p(x)\to\bar{y}
-$$
+```math
+\hat{\theta}_{\text{MLE}}=\arg\max_\theta p(D\mid\theta)=\arg\min_\theta[-\log p(D\mid\theta)]
+```
 
-The model becomes approximately independent of the input
-features, illustrating how excessive regularisation can
-cause underfitting.
+MLE uses the likelihood without introducing a prior penalty.
 
----
+### 13.3 Maximum a posteriori estimation
 
-## 13. Bayesian Interpretation of Regularisation
+```math
+\begin{aligned}
+\hat{\theta}_{\text{MAP}}&=\arg\max_\theta p(\theta\mid D) \\
+&=\arg\max_\theta p(D\mid\theta)p(\theta) \\
+&=\arg\max_\theta[\log p(D\mid\theta)+\log p(\theta)]
+\end{aligned}
+```
 
-### 13.1 Bayes' Theorem
+The evidence is constant with respect to theta. Negating the objective gives:
 
-For continuous model parameters, using probability densities:
-
-$$
-\boxed{
-p(\theta\mid D)
-=
-\frac{p(D\mid\theta)p(\theta)}
-{p(D)}
-}
-$$
-
-#### Variable Definitions
-
-| Symbol | Meaning |
-|---|---|
-| $p(\theta\mid D)$ | Posterior density |
-| $p(D\mid\theta)$ | Likelihood |
-| $p(\theta)$ | Prior density |
-| $p(D)$ | Marginal likelihood or evidence |
-| $D$ | Observed dataset |
-| $\theta$ | Unknown model parameters |
-
-The evidence is:
-
-$$
-p(D)
-=
-\int p(D\mid\theta)p(\theta)\,d\theta
-$$
-
-Since the observed features are treated as given in logistic
-regression, the conditioning on them is omitted here for
-notational simplicity.
-
----
-
-### 13.2 Maximum Likelihood Estimation
-
-$$
-\hat{\theta}_{\text{MLE}}
-=
-\arg\max_\theta p(D\mid\theta)
-$$
-
-Equivalently:
-
-$$
-\hat{\theta}_{\text{MLE}}
-=
-\arg\min_\theta
-[-\log p(D\mid\theta)]
-$$
-
-MLE uses the likelihood without incorporating a prior
-penalty.
-
----
-
-### 13.3 Maximum A Posteriori Estimation
-
-$$
-\hat{\theta}_{\text{MAP}}
-=
-\arg\max_\theta p(\theta\mid D)
-$$
-
-Applying Bayes' theorem:
-
-$$
-\hat{\theta}_{\text{MAP}}
-=
-\arg\max_\theta
-\frac{p(D\mid\theta)p(\theta)}
-{p(D)}
-$$
-
-Since the evidence does not depend on $\theta$:
-
-$$
-\hat{\theta}_{\text{MAP}}
-=
-\arg\max_\theta
-p(D\mid\theta)p(\theta)
-$$
-
-Taking logarithms:
-
-$$
-\hat{\theta}_{\text{MAP}}
-=
-\arg\max_\theta
-\left[
-\log p(D\mid\theta)
-+
-\log p(\theta)
-\right]
-$$
-
-Equivalently:
-
-$$
-\boxed{
-\hat{\theta}_{\text{MAP}}
-=
-\arg\min_\theta
-\left[
--\log p(D\mid\theta)
--
-\log p(\theta)
-\right]
-}
-$$
+```math
+\boxed{\hat{\theta}_{\text{MAP}}=\arg\min_\theta[-\log p(D\mid\theta)-\log p(\theta)]}
+```
 
 The negative log-prior acts as a regularisation penalty.
 
----
+### 13.4 Gaussian prior and L2 regularisation
 
-### 13.4 Gaussian Prior and L2 Regularisation
+Assume an isotropic Gaussian prior on the coefficients:
 
-Assume an isotropic Gaussian prior over the coefficients:
-
-$$
-\mathbf{w}
-\sim
-\mathcal{N}(\mathbf{0},\tau^2I_d)
-$$
-
-where:
+```math
+\mathbf{w}\sim\mathcal{N}(\mathbf{0},\tau^2I_d)
+```
 
 | Symbol | Meaning |
-|---|---|
-| $\mathbf{0}$ | Prior mean vector |
-| $\tau^2$ | Prior variance of each coefficient |
-| $\tau$ | Prior standard deviation |
-| $I_d$ | Identity matrix |
-| $\tau^{-2}$ | Prior precision |
+| --- | --- |
+| Zero vector | Prior mean of coefficients |
+| $`\tau^2`$ | Prior variance of each coefficient, strictly positive |
+| tau | Prior standard deviation |
+| $`I_d`$ | d by d identity matrix |
+| $`\tau^{-2}`$ | Prior precision (inverse variance) |
 
-The prior density is:
+```math
+p(\mathbf{w})=\frac{1}{(2\pi\tau^2)^{d/2}}\exp\left(-\frac{\Vert\mathbf{w}\Vert_2^2}{2\tau^2}\right)
+```
 
-$$
-p(\mathbf{w})
-=
-\frac{1}{(2\pi\tau^2)^{d/2}}
-\exp
-\left(
--\frac{\|\mathbf{w}\|_2^2}{2\tau^2}
-\right)
-$$
+```math
+\log p(\mathbf{w})=-\frac{d}{2}\log(2\pi\tau^2)-\frac{\Vert\mathbf{w}\Vert_2^2}{2\tau^2}
+```
 
-Taking logarithms:
+For fixed prior variance, discarding terms independent of the coefficients:
 
-$$
-\log p(\mathbf{w})
-=
--\frac{d}{2}\log(2\pi\tau^2)
--
-\frac{\|\mathbf{w}\|_2^2}{2\tau^2}
-$$
+```math
+-\log p(\mathbf{w})=\frac{1}{2\tau^2}\Vert\mathbf{w}\Vert_2^2+\text{constant}
+```
 
-For fixed $\tau$, discard terms independent of the
-coefficients:
+Using a flat prior on the intercept for the MAP objective:
 
-$$
--\log p(\mathbf{w})
-=
-\frac{1}{2\tau^2}\|\mathbf{w}\|_2^2
-+\text{constant}
-$$
+```math
+\boxed{(\hat{\mathbf{w}},\hat{b})_{\text{MAP}}=\arg\min_{\mathbf{w},b}\left[-\log p(D\mid\mathbf{w},b)+\frac{1}{2\tau^2}\Vert\mathbf{w}\Vert_2^2\right]}
+```
 
-Treating the intercept separately with a flat prior for
-the MAP calculation:
+An improper flat prior is a convenient optimization convention; full Bayesian inference requires a proper posterior (and a proper prior for ordinary marginal likelihood calculations).
 
-$$
-\boxed{
-(\hat{\mathbf{w}},\hat{b})_{\text{MAP}}
-=
-\arg\min_{\mathbf{w},b}
-\left[
--\log p(D\mid\mathbf{w},b)
-+
-\frac{1}{2\tau^2}\|\mathbf{w}\|_2^2
-\right]
-}
-$$
+### 13.5 Regularisation strength and prior precision
 
-This establishes the relationship between Gaussian priors
-and L2 regularisation.
+Summed negative log-likelihood convention:
 
----
+```math
+\mathcal{J}_{\text{sum}}=-\log p(D\mid\mathbf{w},b)+\frac{\lambda_{\text{sum}}}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
-### 13.5 Regularisation Strength and Prior Precision
+```math
+\boxed{\lambda_{\text{sum}}=\frac{1}{\tau^2}}
+```
 
-Using the summed negative log-likelihood convention:
+Mean negative log-likelihood convention:
 
-$$
-\mathcal{J}_{\text{sum}}
-=
--\log p(D\mid\mathbf{w},b)
-+
-\frac{\lambda_{\text{sum}}}{2}
-\|\mathbf{w}\|_2^2
-$$
+```math
+\mathcal{J}_{\text{mean}}=-\frac{1}{n}\log p(D\mid\mathbf{w},b)+\frac{\lambda_{\text{mean}}}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
-we obtain:
+```math
+\boxed{\lambda_{\text{mean}}=\frac{1}{n\tau^2}}
+```
 
-$$
-\boxed{
-\lambda_{\text{sum}}=\frac{1}{\tau^2}
-}
-$$
+```math
+\lambda_{\text{sum}}=n\lambda_{\text{mean}}
+```
 
-Using the mean negative log-likelihood convention:
+Relationships:
 
-$$
-\mathcal{J}_{\text{mean}}
-=
--\frac{1}{n}\log p(D\mid\mathbf{w},b)
-+
-\frac{\lambda_{\text{mean}}}{2}
-\|\mathbf{w}\|_2^2
-$$
+```math
+\begin{aligned}
+\tau^2\uparrow&\implies\lambda_{\text{sum}}\downarrow \\
+\tau^2\downarrow&\implies\lambda_{\text{sum}}\uparrow \\
+n\uparrow&\implies\lambda_{\text{mean}}\downarrow\quad\text{(fixed prior variance)}
+\end{aligned}
+```
 
-we obtain:
+A narrower prior favors coefficients closer to zero. A fixed prior becomes relatively less influential in the mean-loss objective as the sample size grows. Always distinguish summed and averaged objectives.
 
-$$
-\boxed{
-\lambda_{\text{mean}}
-=
-\frac{1}{n\tau^2}
-}
-$$
+### 13.6 Laplace prior and L1 regularisation
 
-Therefore:
+Assume independent Laplace priors, each with positive scale a:
 
-$$
-\boxed{
-\lambda_{\text{sum}}
-=
-n\lambda_{\text{mean}}
-}
-$$
+```math
+w_j\sim\mathrm{Laplace}(0,a),\qquad p(w_j)=\frac{1}{2a}\exp\left(-\frac{\lvert w_j\rvert}{a}\right)
+```
 
-#### Mathematical Relationships
+```math
+p(\mathbf{w})=\prod_{j=1}^{d}p(w_j)
+```
 
-$$
-\tau^2\uparrow
-\implies
-\lambda_{\text{sum}}\downarrow
-$$
+```math
+-\log p(\mathbf{w})=\frac{1}{a}\sum_{j=1}^{d}\lvert w_j\rvert+\text{constant}
+```
 
-$$
-\tau^2\downarrow
-\implies
-\lambda_{\text{sum}}\uparrow
-$$
+For the MAP calculation (intercept omitted for simplicity):
 
-For a fixed prior variance:
+```math
+\hat{\mathbf{w}}_{\text{MAP}}=\arg\min_{\mathbf{w}}\left[-\log p(D\mid\mathbf{w})+\frac{1}{a}\Vert\mathbf{w}\Vert_1\right]
+```
 
-$$
-n\uparrow
-\implies
-\lambda_{\text{mean}}\downarrow
-$$
+```math
+\lambda_{\text{sum}}=\frac{1}{a},\qquad\lambda_{\text{mean}}=\frac{1}{na}
+```
 
-Interpretation:
+A smaller prior scale produces stronger L1 regularisation. This connects the Laplace prior to sparse MAP solutions.
 
-- Smaller prior variance implies stronger preference for
-  coefficients close to zero.
-- Larger prior variance permits larger coefficient values.
-- A fixed prior becomes relatively less influential as the
-  amount of observed data increases.
+### 13.7 MAP versus full Bayesian inference
 
-The distinction between summed and averaged objectives
-must be retained when comparing regularisation parameters.
+MAP produces a single posterior mode:
+
+```math
+\hat{\theta}_{\text{MAP}}=\arg\max_\theta p(\theta\mid D)
+```
+
+Full Bayesian inference retains the posterior distribution and integrates over parameter uncertainty for prediction:
+
+```math
+\boxed{p(y_*\mid x_*,D)=\int p(y_*\mid x_*,\theta)p(\theta\mid D)\,d\theta}
+```
+
+Here x-star is an unseen input, y-star is its unknown response, and theta ranges over parameter configurations. The posterior predictive integral for Bayesian logistic regression generally lacks a simple closed-form solution. This motivates Monte Carlo methods, MCMC, variational inference and Laplace approximation.
 
 ---
 
-### 13.6 Laplace Prior and L1 Regularisation
+## 14. Evaluation metrics
 
-Assume independent Laplace priors for each coefficient:
+### 14.1 Confusion matrix notation
 
-$$
-w_j\sim\operatorname{Laplace}(0,a)
-$$
-
-where $a>0$ is the prior scale parameter.
-
-The prior density is:
-
-$$
-p(w_j)
-=
-\frac{1}{2a}
-\exp\left(-\frac{|w_j|}{a}\right)
-$$
-
-Assuming independence:
-
-$$
-p(\mathbf{w})
-=
-\prod_{j=1}^{d}p(w_j)
-$$
-
-Taking the negative logarithm:
-
-$$
--\log p(\mathbf{w})
-=
-\frac{1}{a}
-\sum_{j=1}^{d}|w_j|
-+\text{constant}
-$$
-
-Therefore:
-
-$$
-\hat{\mathbf{w}}_{\text{MAP}}
-=
-\arg\min_{\mathbf{w}}
-\left[
--\log p(D\mid\mathbf{w})
-+
-\frac{1}{a}\|\mathbf{w}\|_1
-\right]
-$$
-
-The intercept is omitted here for simplicity.
-
-Using the summed negative log-likelihood:
-
-$$
-\lambda_{\text{sum}}=\frac{1}{a}
-$$
-
-Using the mean negative log-likelihood:
-
-$$
-\lambda_{\text{mean}}=\frac{1}{na}
-$$
-
-This establishes the relationship between Laplace priors
-and L1 regularisation.
-
----
-
-### 13.7 MAP versus Full Bayesian Inference
-
-MAP produces a single parameter estimate:
-
-$$
-\hat{\theta}_{\text{MAP}}
-=
-\arg\max_\theta p(\theta\mid D)
-$$
-
-Full Bayesian inference retains the posterior distribution:
-
-$$
-p(\theta\mid D)
-$$
-
-The posterior predictive distribution is:
-
-$$
-\boxed{
-p(y_*\mid x_*,D)
-=
-\int
-p(y_*\mid x_*,\theta)
-p(\theta\mid D)\,d\theta
-}
-$$
-
-where:
-
-- $x_*$ is an unseen input.
-- $y_*$ is its unknown response.
-- $\theta$ represents possible parameter configurations.
-
-MAP uses one parameter configuration.
-
-Full Bayesian prediction averages over parameter uncertainty.
-
-For Bayesian logistic regression, this integral generally
-does not have a simple closed-form solution.
-
-This motivates computational inference techniques such as:
-
-- Monte Carlo methods.
-- Markov chain Monte Carlo.
-- Variational inference.
-- Laplace approximation.
-
----
-
-## 14. Evaluation Metrics
-
-### 14.1 Confusion Matrix Notation
+Digit 8 is the positive class; digit 3 is the negative class.
 
 | Symbol | Meaning |
-|---|---|
-| $TP$ | True positives |
-| $TN$ | True negatives |
-| $FP$ | False positives |
-| $FN$ | False negatives |
-
-For the current experiment, the positive class is digit 8.
-
----
+| --- | --- |
+| TP | True positives: predicted and actual positive |
+| TN | True negatives: predicted and actual negative |
+| FP | False positives: predicted positive, actual negative |
+| FN | False negatives: predicted negative, actual positive |
+| m | Number of evaluation observations |
+| $`\mathbb{1}`$ | Indicator function, equal to one when a condition holds and zero otherwise |
 
 ### 14.2 Accuracy
 
-$$
-\boxed{
-\operatorname{Accuracy}
-=
-\frac{TP+TN}{TP+TN+FP+FN}
-}
-$$
+```math
+\boxed{Accuracy=\frac{TP+TN}{TP+TN+FP+FN}=\frac{1}{m}\sum_{i=1}^{m}\mathbb{1}(\hat{y}_i=y_i)}
+```
 
-For $m$ evaluation observations:
+```math
+0\leq Accuracy\leq1
+```
 
-$$
-\operatorname{Accuracy}
-=
-\frac{1}{m}
-\sum_{i=1}^{m}
-\mathbb{1}(\hat{y}_i=y_i)
-$$
+For 72 validation observations, one changed correct/incorrect prediction changes accuracy by:
 
-where $\mathbb{1}$ is the indicator function.
+```math
+\Delta Accuracy=\frac{1}{72}\approx0.01389
+```
 
-Accuracy lies within:
-
-$$
-0\leq\operatorname{Accuracy}\leq1
-$$
-
-For a validation set containing 72 observations, the smallest
-nonzero change in accuracy is:
-
-$$
-\Delta\operatorname{Accuracy}
-=
-\frac{1}{72}
-\approx0.01389
-$$
-
-This corresponds to approximately 1.39 percentage points.
-
-Accuracy may therefore be too coarse to detect subtle
-changes in predictive probabilities.
-
----
+This is approximately 1.39 percentage points, so accuracy may miss subtle changes in predicted probabilities.
 
 ### 14.3 Precision
 
-$$
-\boxed{
-\operatorname{Precision}
-=
-\frac{TP}{TP+FP}
-}
-$$
+```math
+\boxed{Precision=\frac{TP}{TP+FP}}
+```
 
-Precision measures the fraction of predicted positives
-that are actually positive.
-
----
+Fraction of predicted positives that are actually positive.
 
 ### 14.4 Recall
 
-$$
-\boxed{
-\operatorname{Recall}
-=
-\frac{TP}{TP+FN}
-}
-$$
+```math
+\boxed{Recall=\frac{TP}{TP+FN}}
+```
 
-Recall measures the fraction of actual positives that
-are correctly identified.
+Fraction of actual positives correctly identified.
 
----
+### 14.5 F1-score
 
-### 14.5 F1-Score
+```math
+\boxed{F_1=2\frac{Precision\cdot Recall}{Precision+Recall}=\frac{2TP}{2TP+FP+FN}}
+```
 
-$$
-\boxed{
-F_1
-=
-2
-\frac{
-\operatorname{Precision}
-\cdot
-\operatorname{Recall}
-}{
-\operatorname{Precision}
-+
-\operatorname{Recall}
-}
-}
-$$
+F1 is the harmonic mean of precision and recall where defined. Document how zero denominators are handled. Binary F1 evaluates the positive class; macro-F1 averages class-specific F1 scores with equal weights.
 
-Equivalently:
+### 14.6 Log loss
 
-$$
-F_1
-=
-\frac{2TP}{2TP+FP+FN}
-$$
+```math
+\boxed{LogLoss=-\frac{1}{m}\sum_{i=1}^{m}[y_i\log p_i+(1-y_i)\log(1-p_i)]}
+```
 
-These ratios require nonzero denominators. Undefined
-cases must be handled using a documented convention.
+This is BCE evaluated on a specified dataset. Lower values are better. For a true positive label, compare two predicted positive probabilities:
+
+```math
+p_A=0.51,\qquad p_B=0.99
+```
+
+```math
+\mathcal{L}_A=-\log(0.51)\approx0.6733,\qquad\mathcal{L}_B=-\log(0.99)\approx0.0101
+```
+
+Both predictions are correct at threshold 0.5, but log loss distinguishes their confidence. This makes negative validation log loss a useful candidate utility for valuation.
 
 ---
 
-### 14.6 Log Loss
+## 15. Relationship to implementation
 
-$$
-\boxed{
-\operatorname{LogLoss}
-=
--\frac{1}{m}
-\sum_{i=1}^{m}
-\left[
-y_i\log p_i
-+
-(1-y_i)\log(1-p_i)
-\right]
-}
-$$
+### 15.1 Regularisation hyperparameters
 
-Log loss is binary cross-entropy evaluated on the
-specified evaluation dataset.
+The theoretical lambda is the coefficient of the penalty in a specified objective. The warning from the installed scikit-learn version reports the following API relationship:
 
-Unlike accuracy and F1-score, log loss accounts for
-predicted probabilities.
-
-For example, if the true class is positive:
-
-$$
-p_A=0.51
-$$
-
-$$
-p_B=0.99
-$$
-
-Both predictions are correct at threshold 0.5.
-
-However:
-
-$$
-\mathcal{L}_A=-\log(0.51)\approx0.6733
-$$
-
-$$
-\mathcal{L}_B=-\log(0.99)\approx0.0101
-$$
-
-This sensitivity makes log loss a useful candidate
-utility function for data valuation.
-
----
-
-## 15. Relationship to Implementation
-
-### 15.1 Regularisation Hyperparameters
-
-The theoretical coefficient $\lambda$ controls the strength
-of the penalty in a specified mathematical objective.
-
-In the scikit-learn version used for the current experiment,
-the reported API relationship is:
-
-$$
+```math
 \alpha=\frac{1}{C}
-$$
+```
 
-where:
+| Parameter | Definition |
+| --- | --- |
+| `alpha` | Direct regularisation strength in the reported API |
+| `C` | Previous inverse regularisation strength |
+| `l1_ratio` | Relative L1 contribution, corresponding to rho |
+| `solver` | Numerical optimization algorithm |
+| `max_iter` | Maximum permitted optimization iterations |
 
-| Parameter | Meaning |
-|---|---|
-| `alpha` | Direct regularisation strength |
-| `C` | Previous inverse regularisation parameter |
-| `l1_ratio` | Relative L1 contribution |
-| `max_iter` | Maximum optimization iterations |
-| `solver` | Optimization algorithm |
+```math
+C\uparrow\implies\alpha\downarrow\implies\text{weaker regularisation}
+```
 
-Consequently:
+Baseline configuration (as specified for the project):
 
-$$
-C\uparrow
-\implies
-\alpha\downarrow
-$$
+- `alpha=1.0` (equivalent to the previous `C=1.0` according to the warning).
+- `l1_ratio=0.0` (L2).
+- `solver="lbfgs"`.
+- `max_iter=1000`.
+- Preprocessing: StandardScaler fitted on training data only.
 
-$$
-\alpha\uparrow
-\implies
-\text{Stronger regularisation}
-$$
+### 15.2 Important normalisation caveat
 
-The current baseline configuration uses:
+Do not automatically identify the API parameter alpha with the mean-loss regularisation coefficient:
 
-- alpha = 1.0
-- l1_ratio = 0.0
-- solver = lbfgs
-- max_iter = 1000
-- Preprocessing = StandardScaler
+```math
+\alpha\text{ need not equal }\lambda_{\text{mean}}
+```
 
-### Important Normalisation Caveat
-
-Do not automatically assume:
-
-$$
-\alpha=\lambda_{\text{mean}}
-$$
-
-The relationship between an implementation's hyperparameter
-and the theoretical regularisation coefficient depends on:
-
-- Summed versus averaged training loss.
-- Sample weighting.
-- Solver-specific conventions.
-- Library version.
-
-Always verify the exact objective implemented by the library.
-
-This is especially important when comparing models trained
-on subsets of different sizes.
+The exact correspondence depends on the library version, normalisation of the training loss, sample weighting and solver conventions. Verify the implemented objective and record the installed library version before interpreting changes in subset size. The handbook does not independently establish the installed version's exact normalisation.
 
 ---
 
-## 16. Mathematical Foundations of Data Valuation
+## 16. Mathematical foundations of data valuation
 
-### 16.1 Training Subsets
+### 16.1 Training subsets
 
-Let the complete training dataset be:
+In this section only, z denotes an indexed training observation, not a logistic regression score. Treat observations as distinct indexed records even if their feature vectors and labels coincide.
 
-$$
-D=\{z_1,\ldots,z_n\}
-$$
+```math
+D=\{z_1,\ldots,z_n\},\qquad z_i=(\mathbf{x}_i,y_i),\qquad S\subseteq D
+```
 
-where, in this section only:
+Let A denote the learning procedure and f-sub-S the model trained on subset S:
 
-$$
-z_i=(\mathbf{x}_i,y_i)
-$$
-
-denotes a training observation rather than a logistic
-regression linear score.
-
-A training subset satisfies:
-
-$$
-S\subseteq D
-$$
-
-Let $A$ denote a learning algorithm.
-
-The model trained on subset $S$ is:
-
-$$
+```math
 f_S=A(S)
-$$
+```
 
-The learning algorithm includes the defined preprocessing,
-model architecture, optimization procedure, and
-regularisation configuration.
+A includes preprocessing, model architecture, optimization, regularisation and any specified handling of training randomness.
 
----
+### 16.2 Utility function
 
-### 16.2 Utility Function
-
-Let:
-
-$$
+```math
 V:2^D\to\mathbb{R}
-$$
+```
 
-where:
+Here the power set contains every subset of D, and V(S) measures the value of training on S under a fixed evaluation protocol.
 
-- $2^D$ is the collection of all subsets of $D$.
-- $V(S)$ measures the utility of training subset $S$.
+```math
+V_{\text{acc}}(S)=Accuracy_{\text{val}}(f_S)
+```
 
-Accuracy-based utility:
+```math
+V_{\text{loss}}(S)=-LogLoss_{\text{val}}(f_S)
+```
 
-$$
-V_{\text{acc}}(S)
-=
-\operatorname{Accuracy}_{\text{val}}(f_S)
-$$
+The negative sign makes higher utility correspond to better performance. Define utility even for empty and single-class subsets, for which ordinary binary logistic regression may not fit. A constant-probability fallback is one option, but its rule and probability smoothing must be documented.
 
-Log-loss-based utility:
+### 16.3 Marginal contribution
 
-$$
-V_{\text{loss}}(S)
-=
--\operatorname{LogLoss}_{\text{val}}(f_S)
-$$
+For an observation not in S:
 
-The negative sign ensures that higher utility corresponds
-to better model performance.
-
-Utility must also be explicitly defined for subsets on
-which logistic regression cannot ordinarily be fitted,
-including empty and single-class subsets.
-
----
-
-### 16.3 Marginal Contribution
-
-For observation $z_i\notin S$:
-
-$$
-\boxed{
-\Delta_i(S)
-=
-V(S\cup\{z_i\})-V(S)
-}
-$$
-
-#### Variable Definitions
+```math
+\boxed{\Delta_i(S)=V(S\cup\{z_i\})-V(S)}
+```
 
 | Symbol | Meaning |
-|---|---|
-| $S$ | Existing training subset |
-| $z_i$ | Candidate training observation |
-| $V(S)$ | Utility without observation $i$ |
-| $V(S\cup\{z_i\})$ | Utility after adding observation $i$ |
-| $\Delta_i(S)$ | Marginal contribution of observation $i$ |
+| --- | --- |
+| S | Existing training subset |
+| $`z_i`$ | Candidate training observation |
+| $`V(S)`$ | Utility before addition |
+| $`V(S\cup\{z_i\})`$ | Utility after addition |
+| $`\Delta_i(S)`$ | Marginal contribution of observation i in context S |
 
-Interpretation:
+Positive contribution increases utility; negative contribution decreases it; zero means no measured difference. The contribution depends on which other observations are present. It does not by itself prove that the observation is mislabeled.
 
-$$
-\Delta_i(S)>0
-\implies
-\text{Positive marginal contribution}
-$$
+### 16.4 Exact Data Shapley value
 
-$$
-\Delta_i(S)=0
-\implies
-\text{No measured marginal contribution}
-$$
-
-$$
-\Delta_i(S)<0
-\implies
-\text{Negative marginal contribution}
-$$
-
-The contribution of an observation depends on the subset
-to which it is added.
-
----
-
-### 16.4 Exact Data Shapley Value
-
-The Shapley value of observation $i$ is:
-
-$$
-\boxed{
-\phi_i
-=
-\sum_{S\subseteq D\setminus\{z_i\}}
-\frac{|S|!(n-|S|-1)!}{n!}
-\left[
-V(S\cup\{z_i\})-V(S)
-\right]
-}
-$$
-
-where:
+```math
+\boxed{\phi_i=\sum_{S\subseteq D\setminus\{z_i\}}\frac{\lvert S\rvert!(n-\lvert S\rvert-1)!}{n!}[V(S\cup\{z_i\})-V(S)]}
+```
 
 | Symbol | Meaning |
-|---|---|
-| $\phi_i$ | Shapley value of observation $i$ |
-| $n$ | Total number of training observations |
-| $S$ | Subset excluding observation $i$ |
-| $|S|$ | Cardinality of subset $S$ |
-| $V$ | Utility function |
-| $!$ | Factorial operation |
+| --- | --- |
+| $`\phi_i`$ | Shapley value of observation i |
+| n | Total number of training observations |
+| S | Subset excluding observation i |
+| $`\lvert S\rvert`$ | Number of observations in S |
+| ! | Factorial |
+| V | Fixed utility function |
 
-An equivalent representation is:
+Equivalent permutation representation:
 
-$$
-\boxed{
-\phi_i
-=
-\mathbb{E}_{\pi}
-\left[
-V(P_i^\pi\cup\{z_i\})
--
-V(P_i^\pi)
-\right]
-}
-$$
+```math
+\boxed{\phi_i=\mathbb{E}_\pi[V(P_i^\pi\cup\{z_i\})-V(P_i^\pi)]}
+```
 
-where:
+Here pi is a uniformly sampled permutation of the indexed observations, and P is the set of observations preceding i in that permutation. The value averages marginal contributions across contexts. There are 2 to the power n minus 1 subsets excluding a fixed observation; caching utility values for all points may still require up to 2 to the power n distinct subset evaluations in general. Special utility functions can allow more efficient exact computation.
 
-- $\pi$ is a uniformly sampled permutation of the dataset.
-- $P_i^\pi$ is the set of observations preceding
-  observation $i$ in permutation $\pi$.
+### 16.5 Relationship between regularisation and data value
 
-The Shapley value averages marginal contributions across
-possible contexts.
+Make the regularisation convention explicit in the learning procedure:
 
-The exact subset-based computation involves an exponential
-number of potential training subsets.
-
----
-
-### 16.5 Relationship Between Regularisation and Data Value
-
-Explicitly include the regularisation coefficient in
-the learning algorithm:
-
-$$
+```math
 f_{S,\lambda}=A_\lambda(S)
-$$
+```
 
-Define utility as:
+```math
+V_\lambda(S)=-LogLoss_{\text{val}}(f_{S,\lambda})
+```
 
-$$
-V_\lambda(S)
-=
--\operatorname{LogLoss}_{\text{val}}(f_{S,\lambda})
-$$
+```math
+\Delta_{i,\lambda}(S)=V_\lambda(S\cup\{z_i\})-V_\lambda(S)
+```
 
-Then the marginal contribution becomes:
-
-$$
-\Delta_{i,\lambda}(S)
-=
-V_\lambda(S\cup\{z_i\})
--
-V_\lambda(S)
-$$
-
-Consequently, the Shapley value also depends on the
-regularisation configuration:
-
-$$
+```math
 \phi_i=\phi_i(\lambda)
-$$
+```
 
-In general, it is possible that:
+Changing regularisation can change Shapley values even with the same dataset and evaluation metric:
 
-$$
-\phi_i(\lambda_1)
-\neq
-\phi_i(\lambda_2)
-$$
+```math
+\phi_i(\lambda_1)\neq\phi_i(\lambda_2)\quad\text{is possible}
+```
 
-even when the dataset and utility metric remain unchanged.
+Data value depends on the learning algorithm, preprocessing, regularisation, available training observations, utility metric and evaluation set. Strong regularisation may reduce sensitivity to corrupted observations, but this is an empirical hypothesis rather than a universal guarantee.
 
-Data value is therefore not necessarily an intrinsic
-property of an observation.
+### 16.6 Effect of training subset size
 
-It depends on:
+For a nonempty training subset S, consider the mean-loss objective:
 
-- The learning algorithm.
-- The regularisation configuration.
-- The available training observations.
-- The preprocessing procedure.
-- The utility function.
-- The evaluation dataset.
+```math
+\mathcal{J}_S(\theta)=\frac{1}{\lvert S\rvert}\sum_{z_i\in S}\mathcal{L}_i(\theta)+\frac{\lambda_{\text{mean}}}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
----
+Holding the mean-loss penalty coefficient fixed maintains a fixed explicit relative coefficient on the penalty.
 
-### 16.6 Effect of Training Subset Size
+Alternatively, start with summed loss:
 
-Suppose the learning objective is:
+```math
+\mathcal{J}_S(\theta)=\sum_{z_i\in S}\mathcal{L}_i(\theta)+\frac{\lambda_{\text{sum}}}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
-$$
-\mathcal{J}_S(\theta)
-=
-\frac{1}{|S|}
-\sum_{z_i\in S}\mathcal{L}_i(\theta)
-+
-\frac{\lambda_{\text{mean}}}{2}
-\|\mathbf{w}\|_2^2
-$$
+Divide by the subset cardinality without changing the minimizer:
 
-Holding $\lambda_{\text{mean}}$ fixed maintains a fixed
-penalty coefficient relative to the mean training loss.
+```math
+\mathcal{J}'_S(\theta)=\frac{1}{\lvert S\rvert}\sum_{z_i\in S}\mathcal{L}_i(\theta)+\frac{\lambda_{\text{sum}}}{2\lvert S\rvert}\Vert\mathbf{w}\Vert_2^2
+```
 
-Alternatively, consider:
+```math
+\boxed{\lambda_{\text{mean}}(S)=\frac{\lambda_{\text{sum}}}{\lvert S\rvert}}
+```
 
-$$
-\mathcal{J}_S(\theta)
-=
-\sum_{z_i\in S}\mathcal{L}_i(\theta)
-+
-\frac{\lambda_{\text{sum}}}{2}
-\|\mathbf{w}\|_2^2
-$$
-
-Dividing by $|S|$:
-
-$$
-\mathcal{J}'_S(\theta)
-=
-\frac{1}{|S|}
-\sum_{z_i\in S}\mathcal{L}_i(\theta)
-+
-\frac{\lambda_{\text{sum}}}{2|S|}
-\|\mathbf{w}\|_2^2
-$$
-
-The equivalent coefficient is:
-
-$$
-\lambda_{\text{mean}}(S)
-=
-\frac{\lambda_{\text{sum}}}{|S|}
-$$
-
-Thus, holding a summed-loss penalty fixed causes its
-relative strength in the mean-loss objective to increase
-as the training subset becomes smaller.
-
-This relationship must be considered when repeatedly
-training models on subsets of different cardinalities.
-
-Both conventions are valid, but they define different
-learning procedures and potentially different data values.
+Holding a summed-loss penalty fixed increases its effective mean-loss coefficient as the subset gets smaller. The two conventions define different learning procedures unless appropriately adjusted. This matters when comparing leave-one-out, Shapley and other subset-based methods.
 
 ---
 
-## 17. Quick Mathematical Relationship Reference
+## 17. Quick mathematical relationship reference
 
 | Relationship | Consequence |
-|---|---|
-| $z\uparrow$ | Predicted probability increases |
-| $z=0$ | Predicted probability equals 0.5 |
-| $w_j\uparrow$ | Greater signed contribution per unit of feature $j$ |
-| $|w_j|\uparrow$ | Greater log-odds sensitivity to feature $j$ |
-| $p_{\text{true}}\uparrow$ | Cross-entropy decreases |
-| $p_{\text{true}}\to0$ | Cross-entropy approaches infinity |
-| $\lambda\uparrow$ | Optimal L2 coefficient norm cannot increase |
-| $\lambda\uparrow$ | Unpenalized optimal training loss cannot decrease |
-| $\lambda\to0$ | Objective approaches unregularized ERM |
-| $\lambda\to\infty$ | Penalized coefficients approach zero |
-| $\eta\uparrow$ | Larger gradient descent update for fixed gradient |
-| $\tau^2\uparrow$ | Gaussian prior precision decreases |
-| $\tau^2\downarrow$ | Gaussian prior precision increases |
-| $C\uparrow$ | Regularisation weakens under the inverse-strength convention |
-| $\alpha\uparrow$ | Regularisation strengthens under the direct-strength convention |
-| $|S|\downarrow$ | Effective mean-loss penalty increases for fixed summed-loss penalty |
-| $\Delta_i(S)>0$ | Observation improves the specified subset utility |
-| $\Delta_i(S)<0$ | Observation reduces the specified subset utility |
-| $\lambda$ changes | Data Shapley values may change |
-| $V$ changes | Data Shapley values may change |
+| --- | --- |
+| $`z\uparrow`$ | Predicted probability increases |
+| $`z=0`$ | Probability equals 0.5 |
+| $`w_j\uparrow`$ | Signed log-odds effect per unit of feature j increases |
+| $`\lvert w_j\rvert\uparrow`$ | Log-odds sensitivity to feature j increases |
+| $`p_{\text{true}}\uparrow`$ | Cross-entropy decreases |
+| $`p_{\text{true}}\to0`$ | Cross-entropy approaches infinity |
+| $`\lambda\uparrow`$ | Optimal L2 coefficient norm cannot increase, under fixed conditions |
+| $`\lambda\uparrow`$ | Unpenalized training loss at the global optimum cannot decrease |
+| $`\lambda\to0`$ | Objective approaches ERM |
+| $`\lambda\to\infty`$ | Penalized coefficients approach zero under the stated conditions |
+| $`\eta\uparrow`$ | Larger gradient descent update for a fixed gradient |
+| $`\tau^2\uparrow`$ | Gaussian prior precision decreases |
+| $`\tau^2\downarrow`$ | Gaussian prior precision increases |
+| $`C\uparrow`$ | Regularisation weakens under inverse-strength convention |
+| $`\alpha\uparrow`$ | Regularisation strengthens under direct-strength convention |
+| $`\lvert S\rvert\downarrow`$ | Mean-loss penalty coefficient increases for a fixed summed-loss penalty |
+| $`\Delta_i(S)>0`$ | Observation improves the specified utility in context S |
+| $`\Delta_i(S)<0`$ | Observation reduces the specified utility in context S |
+| Lambda changes | Data Shapley values may change |
+| Utility changes | Data Shapley values may change |
 
 ---
 
-## 18. Core Equations at a Glance
+## 18. Core equations at a glance
 
-### Logistic Regression
+**Logistic regression, sigmoid and log-odds**
 
-$$
-p=\sigma(\mathbf{w}^T\mathbf{x}+b)
-$$
+```math
+p=\sigma(\mathbf{w}^T\mathbf{x}+b),\qquad\sigma(z)=\frac{1}{1+e^{-z}},\qquad z=\log\left(\frac{p}{1-p}\right)
+```
 
-### Sigmoid
+**Binary cross-entropy**
 
-$$
-\sigma(z)=\frac{1}{1+e^{-z}}
-$$
+```math
+\mathcal{L}_{\text{BCE}}=-\frac{1}{n}\sum_{i=1}^{n}[y_i\log p_i+(1-y_i)\log(1-p_i)]
+```
 
-### Log-Odds
+**Population and empirical risk**
 
-$$
-z=\log\left(\frac{p}{1-p}\right)
-$$
+```math
+R(\theta)=\mathbb{E}_{(X,Y)\sim P_{\text{data}}}[\mathcal{L}(f_\theta(X),Y)]
+```
 
-### Binary Cross-Entropy
+```math
+\hat{R}_{\text{train}}(\theta)=\frac{1}{n}\sum_{i=1}^{n}\mathcal{L}(f_\theta(\mathbf{x}_i),y_i)
+```
 
-$$
-\mathcal{L}_{\text{BCE}}
-=
--\frac{1}{n}
-\sum_{i=1}^{n}
-[y_i\log p_i+(1-y_i)\log(1-p_i)]
-$$
+**Observed generalisation gap**
 
-### Population Risk
+```math
+\hat{G}=\hat{R}_{\text{val}}-\hat{R}_{\text{train}}
+```
 
-$$
-R(\theta)
-=
-\mathbb{E}_{(X,Y)\sim P_{\text{data}}}
-[\mathcal{L}(f_\theta(X),Y)]
-$$
+**L2-regularized objective and gradient**
 
-### Empirical Risk
+```math
+\mathcal{J}=\mathcal{L}_{\text{BCE}}+\frac{\lambda}{2}\Vert\mathbf{w}\Vert_2^2
+```
 
-$$
-\hat{R}_{\text{train}}(\theta)
-=
-\frac{1}{n}
-\sum_{i=1}^{n}
-\mathcal{L}(f_\theta(\mathbf{x}_i),y_i)
-$$
+```math
+\nabla_{\mathbf{w}}\mathcal{J}=\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})+\lambda\mathbf{w}
+```
 
-### Generalisation Gap
+**Gradient descent update**
 
-$$
-\hat{G}
-=
-\hat{R}_{\text{val}}
--
-\hat{R}_{\text{train}}
-$$
+```math
+\mathbf{w}^{(t+1)}=(1-\eta\lambda)\mathbf{w}^{(t)}-\eta\nabla_{\mathbf{w}}\hat{R}_{\text{train}}
+```
 
-### L2-Regularized Objective
+**Bayes' theorem and MAP**
 
-$$
-\mathcal{J}
-=
-\mathcal{L}_{\text{BCE}}
-+
-\frac{\lambda}{2}\|\mathbf{w}\|_2^2
-$$
+```math
+p(\theta\mid D)=\frac{p(D\mid\theta)p(\theta)}{p(D)}
+```
 
-### Regularized Gradient
+```math
+\hat{\theta}_{\text{MAP}}=\arg\min_\theta[-\log p(D\mid\theta)-\log p(\theta)]
+```
 
-$$
-\nabla_{\mathbf{w}}\mathcal{J}
-=
-\frac{1}{n}X^T(\mathbf{p}-\mathbf{y})
-+
-\lambda\mathbf{w}
-$$
+**Gaussian prior and L2**
 
-### Gradient Descent Update
+```math
+\mathbf{w}\sim\mathcal{N}(\mathbf{0},\tau^2I_d),\qquad\lambda_{\text{sum}}=\frac{1}{\tau^2},\qquad\lambda_{\text{mean}}=\frac{1}{n\tau^2}
+```
 
-$$
-\mathbf{w}^{(t+1)}
-=
-(1-\eta\lambda)\mathbf{w}^{(t)}
--
-\eta\nabla_{\mathbf{w}}\hat{R}_{\text{train}}
-$$
+**Marginal contribution and Data Shapley**
 
-### Bayes' Theorem
+```math
+\Delta_i(S)=V(S\cup\{z_i\})-V(S)
+```
 
-$$
-p(\theta\mid D)
-=
-\frac{p(D\mid\theta)p(\theta)}{p(D)}
-$$
-
-### MAP Estimation
-
-$$
-\hat{\theta}_{\text{MAP}}
-=
-\arg\min_\theta
-[-\log p(D\mid\theta)-\log p(\theta)]
-$$
-
-### Gaussian Prior and L2 Regularisation
-
-$$
-\mathbf{w}\sim\mathcal{N}(\mathbf{0},\tau^2I_d)
-$$
-
-$$
-\lambda_{\text{sum}}=\frac{1}{\tau^2}
-$$
-
-$$
-\lambda_{\text{mean}}=\frac{1}{n\tau^2}
-$$
-
-### Marginal Data Contribution
-
-$$
-\Delta_i(S)
-=
-V(S\cup\{z_i\})-V(S)
-$$
-
-### Data Shapley
-
-$$
-\phi_i
-=
-\mathbb{E}_{\pi}[\Delta_i(P_i^\pi)]
-$$
+```math
+\phi_i=\mathbb{E}_\pi[\Delta_i(P_i^\pi)]
+```
 
 ---
 
-## 19. Research Principles
+## 19. Research principles
 
-1. Minimizing empirical risk does not necessarily minimize
-   population risk.
-
-2. Regularisation modifies the learning objective rather
-   than directly minimizing generalisation error.
-
-3. Stronger regularisation can reduce sensitivity to training
-   observations but can also cause underfitting.
-
-4. Generalisation must be evaluated using observations not
-   used to fit the model.
-
+1. Minimizing empirical risk does not necessarily minimize population risk.
+2. Regularisation modifies the learning objective rather than directly minimizing generalisation error.
+3. Strong regularisation may reduce sensitivity to training observations but can cause underfitting.
+4. Generalisation must be evaluated on observations not used to fit the model.
 5. Preprocessing is part of the learning procedure.
-
-6. Validation accuracy and log loss measure different
-   aspects of predictive performance.
-
-7. Mathematical objective normalisation must be documented.
-
-8. Data valuation depends on the learning procedure and
-   utility function.
-
-9. Theoretical expectations must be distinguished from
-   empirical observations.
-
-10. Every experimental variable should have a precise
-    mathematical or operational definition.
+6. Accuracy and log loss measure different aspects of predictive performance.
+7. Document objective normalisation and the software version used.
+8. Data valuation depends on the learning procedure and utility function.
+9. Distinguish theoretical expectations, empirical findings and untested hypotheses.
+10. Give every experimental variable a precise mathematical or operational definition.
 
 ---
 
-## 20. References for Further Study
+## 20. References for further study
 
-- An Introduction to Statistical Learning
-  - Statistical learning
-  - Logistic regression
-  - Regularisation
-  - Model assessment
-
-- The Elements of Statistical Learning
-  - Linear methods for classification
-  - Model assessment and selection
-
-- Pattern Recognition and Machine Learning
-  - Probabilistic classification
-  - Bayesian inference
-  - Regularisation
-
-- Probabilistic Machine Learning: An Introduction
-  - Probability theory
-  - Generalized linear models
-  - Optimization
-  - Bayesian decision theory
-
-- Boyd and Vandenberghe, Convex Optimization
-  - Convex functions
-  - Gradients and Hessians
-  - Unconstrained minimization
-
-- Stanford CS229 Lecture Notes
-  - Logistic regression
-  - Generalized linear models
-  - Regularisation and learning theory
-
-- Ghorbani and Zou, Data Shapley:
-  Equitable Valuation of Data for Machine Learning (2019)
-  - Utility functions
-  - Marginal data contributions
-  - Shapley-based data valuation
+- [An Introduction to Statistical Learning](https://www.statlearning.com/): statistical learning, logistic regression, regularization and model assessment.
+- The Elements of Statistical Learning: linear classification, model assessment and selection.
+- Pattern Recognition and Machine Learning: probabilistic classification, Bayesian inference and regularization.
+- [Probabilistic Machine Learning: An Introduction](https://probml.github.io/pml-book/): probability, generalized linear models, optimization and Bayesian decision theory.
+- [Boyd and Vandenberghe, Convex Optimization](https://web.stanford.edu/~boyd/cvxbook/): convex functions, gradients, Hessians and unconstrained optimization.
+- [Stanford CS229](https://cs229.stanford.edu/): logistic regression, generalized linear models and learning theory.
+- [Ghorbani and Zou, Data Shapley: Equitable Valuation of Data for Machine Learning (2019)](https://proceedings.mlr.press/v97/ghorbani19c.html): utility functions, marginal contributions and Shapley-based data valuation.
+- [GitHub Docs: Writing mathematical expressions](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions): Markdown rendering conventions used in this handbook.
