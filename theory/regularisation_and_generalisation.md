@@ -181,8 +181,8 @@ Let $`q\in(0,1)`$ be the threshold. Using an illustrative convention assigning t
 ```math
 \hat{y}_i =
 \begin{cases}
-1, & p_i\geq q \\
-0, & p_i<q
+1, & p_i \geq q \\
+0, & p_i < q
 \end{cases}
 ```
 
